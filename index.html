@@ -134,19 +134,13 @@
       <button type="button" class="chip active" id="btnToday">今天</button>
     </div>
     <input type="date" id="date" style="margin-top:8px">
-    <label>你的教练名字（用于筛选）</label>
-    <input type="text" id="coachName" placeholder="例如：谭学才">
-    <label>学员名单（每行一个名字）</label>
-    <textarea id="nameInput" placeholder="每行一个名字，例如：&#10;张三&#10;李四"></textarea>
-    <div class="row-tools" style="margin-top:8px">
-      <button class="btn ghost" id="importFileBtn">导入文件</button>
-      <button class="btn ghost" id="pasteBtn">粘贴名单</button>
-      <button class="btn ghost" id="clearNamesBtn">清空</button>
-    </div>
+    <label>你的教练名字</label>
+    <input type="text" id="coachName">
+    <button class="btn" id="importFileBtn" style="margin-top:12px">导入名单文件</button>
     <input type="file" id="fileInput" accept=".xls,.xlsx,.csv" style="display:none">
     <div id="nameList"></div>
     <button class="btn" id="saveBtn">保存</button>
-    <div class="hint">点「导入文件」选导出名单（.xls/.xlsx），会自动按你的教练名字筛出学员；也可以手动粘贴名字。</div>
+    <div class="hint">点「导入名单文件」选文件，自动筛出学员后给每人打 ✓ / ×，再保存。</div>
   </div>
 
   <div class="card">
@@ -370,13 +364,11 @@
 
   // ---- 名单 + 打勾 ----
   var marks = {};
-  function parseNames(){
-    return $('nameInput').value.split('\n').map(function(s){ return s.trim(); }).filter(function(s){ return s.length>0; });
-  }
+  var currentNames = [];
   function renderNameList(){
-    var names = parseNames();
+    var names = currentNames;
     var el = $('nameList');
-    if(names.length===0){ el.innerHTML=''; return; }
+    if(names.length===0){ el.innerHTML='<div class="empty">还没导入学员，点上面「导入名单文件」</div>'; return; }
     var pass = names.filter(function(n){ return marks[n]===true; }).length;
     var html = '<div class="rate-preview">通过率：<b>'+pass+'</b> / '+names.length+' = <b>'+fmtRate(rateOf(names.length, pass))+'</b></div>';
     names.forEach(function(n,i){
@@ -389,19 +381,15 @@
     });
     el.innerHTML = html;
   }
-  $('nameInput').addEventListener('input', renderNameList);
   $('nameList').addEventListener('click', function(ev){
     var btn = ev.target.closest('.mark');
     if(!btn) return;
     var i = Number(btn.getAttribute('data-i'));
-    var names = parseNames();
-    var name = names[i];
+    var name = currentNames[i];
     if(!name) return;
     marks[name] = (btn.getAttribute('data-mark') === '1');
     renderNameList();
   });
-  $('clearNamesBtn').addEventListener('click', function(){ $('nameInput').value=''; marks={}; renderNameList(); });
-
   // 导入文件：解析 xls/xlsx/csv，按教练名字筛选
   $('coachName').addEventListener('change', function(){ saveCoach($('coachName').value.trim()); });
   $('importFileBtn').addEventListener('click', function(){ $('fileInput').click(); });
@@ -430,7 +418,7 @@
           if(nm) names.push(nm);
         }
         if(names.length === 0){ toast('没筛出学员，检查教练名字是否和列表一致'); return; }
-        $('nameInput').value = names.join('\n');
+        currentNames = names;
         marks = {};
         renderNameList();
         toast('已导入 ' + names.length + ' 名学员');
@@ -440,26 +428,9 @@
     reader.readAsArrayBuffer(f);
   });
 
-  function pasteFill(text){
-    if(!text) { toast('剪贴板里没有文字'); return; }
-    $('nameInput').value = text;
-    marks = {};
-    renderNameList();
-    toast('已粘贴 '+parseNames().length+' 个名字');
-  }
-  $('pasteBtn').addEventListener('click', function(){
-    if(navigator.clipboard && navigator.clipboard.readText){
-      navigator.clipboard.readText().then(pasteFill, function(){ toast('读剪贴板被拒绝，请长按手动粘贴'); });
-    }else if(window.AndroidBridge && window.AndroidBridge.getClipboard){
-      try{ pasteFill(window.AndroidBridge.getClipboard()); }catch(e){ toast('读剪贴板失败'); }
-    }else{
-      toast('请长按输入框手动粘贴');
-    }
-  });
-
   function resetForm(){
     $('date').value = todayStr();
-    $('nameInput').value = '';
+    currentNames = [];
     marks = {};
     renderNameList();
     syncDateChips();
@@ -475,9 +446,9 @@
 
   $('saveBtn').addEventListener('click', function(){
     var date = $('date').value;
-    var names = parseNames();
+    var names = currentNames;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('请选择日期'); return; }
-    if(names.length===0){ toast('请填写学员名单'); return; }
+    if(names.length===0){ toast('请先导入名单文件'); return; }
     var unmarked = names.filter(function(n){ return marks[n]!==true && marks[n]!==false; });
     if(unmarked.length>0){ toast('还有 '+unmarked.length+' 人没打✓×'); return; }
     var rec = { date:date, names: names.map(function(n){ return { name:n, pass: marks[n]===true }; }) };
