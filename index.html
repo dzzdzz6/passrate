@@ -139,7 +139,7 @@
     <label>学员名单（每行一个名字）</label>
     <textarea id="nameInput" placeholder="每行一个名字，例如：&#10;张三&#10;李四"></textarea>
     <div class="row-tools" style="margin-top:8px">
-      <button class="btn ghost" id="importBtn">导入文件</button>
+      <button class="btn ghost" id="importFileBtn">导入文件</button>
       <button class="btn ghost" id="pasteBtn">粘贴名单</button>
       <button class="btn ghost" id="clearNamesBtn">清空</button>
     </div>
@@ -404,7 +404,7 @@
 
   // 导入文件：解析 xls/xlsx/csv，按教练名字筛选
   $('coachName').addEventListener('change', function(){ saveCoach($('coachName').value.trim()); });
-  $('importBtn').addEventListener('click', function(){ $('fileInput').click(); });
+  $('importFileBtn').addEventListener('click', function(){ $('fileInput').click(); });
   $('fileInput').addEventListener('change', function(){
     var f = $('fileInput').files[0];
     if(!f) return;
