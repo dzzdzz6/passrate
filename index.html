@@ -59,6 +59,9 @@
   .btn.ghost{ background:transparent; color:var(--muted); border:1px solid var(--line); margin-top:8px; }
   .row-tools{ display:flex; gap:8px; }
   .row-tools .btn{ flex:1; margin-top:0; }
+  .add-row{ display:flex; gap:8px; align-items:center; margin-top:4px; }
+  .add-row input{ flex:1; width:auto; margin:0; }
+  .add-row .btn{ width:auto; flex:none; margin-top:0; padding:11px 18px; }
   .name-row{ display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
   .name-row .name{ flex:1; font-size:15px; }
   .mark{ width:42px; height:34px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--muted); font-size:16px; cursor:pointer; }
@@ -139,8 +142,13 @@
     <button class="btn" id="importFileBtn" style="margin-top:12px">导入名单文件</button>
     <input type="file" id="fileInput" accept=".xls,.xlsx,.csv" style="display:none">
     <div id="nameList"></div>
+    <label>手动添加学员（名单里没有的）</label>
+    <div class="add-row">
+      <input type="text" id="manualName" placeholder="输入学员姓名">
+      <button class="btn" id="addNameBtn">添加</button>
+    </div>
     <button class="btn" id="saveBtn">保存</button>
-    <div class="hint">点「导入名单文件」选文件，自动筛出学员后给每人打 ✓ / ×，再保存。</div>
+    <div class="hint">导入文件自动筛学员；名单里没有的，可手动输入姓名添加，再给每人打 ✓ / ×。</div>
   </div>
 
   <div class="card">
@@ -390,6 +398,19 @@
     marks[name] = (btn.getAttribute('data-mark') === '1');
     renderNameList();
   });
+
+  // 手动添加学员
+  function addManualName(){
+    var nm = $('manualName').value.trim();
+    if(!nm){ toast('请输入学员姓名'); return; }
+    if(currentNames.indexOf(nm) >= 0){ toast('这个名字已经在列表里了'); return; }
+    currentNames.push(nm);
+    $('manualName').value = '';
+    renderNameList();
+  }
+  $('addNameBtn').addEventListener('click', addManualName);
+  $('manualName').addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); addManualName(); } });
+
   // 导入文件：解析 xls/xlsx/csv，按教练名字筛选
   $('coachName').addEventListener('change', function(){ saveCoach($('coachName').value.trim()); });
   $('importFileBtn').addEventListener('click', function(){ $('fileInput').click(); });
