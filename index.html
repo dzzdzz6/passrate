@@ -45,6 +45,21 @@
   }
   .chip.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
   .chip:active{ opacity:.85; }
+  .date-field{
+    width:100%; display:flex; justify-content:space-between; align-items:center;
+    padding:11px 12px; font-size:16px; color:var(--ink); background:var(--bg);
+    border:1px solid var(--line); border-radius:10px; cursor:pointer; text-align:left;
+  }
+  .date-field:active{ border-color:var(--accent); }
+  .cal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .cal-nav{ width:42px; height:40px; font-size:22px; background:var(--bg); border:1px solid var(--line); border-radius:10px; cursor:pointer; color:var(--ink); }
+  .cal-title{ font-size:16px; font-weight:600; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal-grid .dow{ text-align:center; font-size:12px; color:var(--muted); padding:6px 0; }
+  .cal-grid .day{ text-align:center; padding:11px 0; font-size:15px; border-radius:9px; cursor:pointer; }
+  .cal-grid .day.today{ color:var(--accent); font-weight:700; }
+  .cal-grid .day.selected{ background:var(--accent); color:var(--accent-ink); font-weight:700; }
+  .cal-grid .day.empty{ cursor:default; }
   input{
     width:100%; font-size:16px; color:var(--ink); background:var(--bg);
     border:1px solid var(--line); border-radius:10px; padding:11px 12px; outline:none;
@@ -129,7 +144,10 @@
       <button type="button" class="chip" id="btnYesterday">昨天</button>
       <button type="button" class="chip active" id="btnToday">今天</button>
     </div>
-    <input type="date" id="date" style="margin-top:8px">
+    <button type="button" class="date-field" id="dateField" style="margin-top:8px">
+      <span id="dateText">今天</span>
+      <span>📅</span>
+    </button>
     <label>考试人数</label>
     <input type="number" id="examinees" inputmode="numeric" min="0" step="1" placeholder="当天参考总人数">
     <label>通过人数</label>
@@ -154,6 +172,20 @@
       <button class="btn ghost" id="clearMonthBtn">清空本月</button>
       <button class="btn ghost" id="exportBtn">导出备份</button>
       <button class="btn ghost" id="importBtn">导入备份</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="calOverlay">
+  <div class="sheet">
+    <div class="cal-head">
+      <button class="cal-nav" id="calPrev">‹</button>
+      <span class="cal-title" id="calTitle"></span>
+      <button class="cal-nav" id="calNext">›</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn cancel" id="calClose">关闭</button>
     </div>
   </div>
 </div>
@@ -339,23 +371,68 @@
     }
   }
 
-  function resetForm(){
-    $('date').value = todayStr();
-    $('examinees').value = '';
-    $('passed').value = '';
-    syncDateChips();
+  var selectedDate = todayStr();
+  var calY = Number(todayStr().slice(0,4));
+  var calM = Number(todayStr().slice(5,7)) - 1;
+
+  function fmtDate(ds){
+    var y=ds.slice(0,4), m=Number(ds.slice(5,7)), d=Number(ds.slice(8,10));
+    var pre = ds===todayStr() ? '今天 · ' : (ds===yestStr() ? '昨天 · ' : '');
+    return pre + y+'年'+m+'月'+d+'日';
+  }
+  function renderCalendar(){
+    $('calTitle').textContent = calY + '年' + (calM+1) + '月';
+    var first = new Date(calY, calM, 1);
+    var startDow = first.getDay();
+    var daysInMonth = new Date(calY, calM+1, 0).getDate();
+    var html = '';
+    ['日','一','二','三','四','五','六'].forEach(function(w){ html += '<div class="dow">'+w+'</div>'; });
+    for(var i=0;i<startDow;i++) html += '<div class="day empty"></div>';
+    for(var d=1; d<=daysInMonth; d++){
+      var ds = calY + '-' + pad(calM+1) + '-' + pad(d);
+      var cls = 'day';
+      if(ds === selectedDate) cls += ' selected';
+      if(ds === todayStr()) cls += ' today';
+      html += '<div class="day '+cls+'" data-date="'+ds+'">'+d+'</div>';
+    }
+    $('calGrid').innerHTML = html;
   }
   function syncDateChips(){
-    var cur = $('date').value;
-    $('btnToday').classList.toggle('active', cur === todayStr());
-    $('btnYesterday').classList.toggle('active', cur === yestStr());
+    $('btnToday').classList.toggle('active', selectedDate === todayStr());
+    $('btnYesterday').classList.toggle('active', selectedDate === yestStr());
   }
-  $('btnToday').addEventListener('click', function(){ $('date').value = todayStr(); syncDateChips(); });
-  $('btnYesterday').addEventListener('click', function(){ $('date').value = yestStr(); syncDateChips(); });
-  $('date').addEventListener('change', syncDateChips);
+  function updateDateUI(){
+    $('dateText').textContent = fmtDate(selectedDate);
+    syncDateChips();
+  }
+  $('dateField').addEventListener('click', function(){
+    calY = Number(selectedDate.slice(0,4));
+    calM = Number(selectedDate.slice(5,7)) - 1;
+    renderCalendar();
+    show('calOverlay');
+  });
+  $('calPrev').addEventListener('click', function(){ calM--; if(calM<0){ calM=11; calY--; } renderCalendar(); });
+  $('calNext').addEventListener('click', function(){ calM++; if(calM>11){ calM=0; calY++; } renderCalendar(); });
+  $('calClose').addEventListener('click', function(){ hide('calOverlay'); });
+  $('calGrid').addEventListener('click', function(ev){
+    var cell = ev.target.closest('.day');
+    if(!cell || cell.classList.contains('empty')) return;
+    selectedDate = cell.getAttribute('data-date');
+    updateDateUI();
+    hide('calOverlay');
+  });
+  $('btnToday').addEventListener('click', function(){ selectedDate = todayStr(); updateDateUI(); });
+  $('btnYesterday').addEventListener('click', function(){ selectedDate = yestStr(); updateDateUI(); });
+
+  function resetForm(){
+    selectedDate = todayStr();
+    $('examinees').value = '';
+    $('passed').value = '';
+    updateDateUI();
+  }
 
   $('saveBtn').addEventListener('click', function(){
-    var date = $('date').value;
+    var date = selectedDate;
     var examinees = Math.floor(Number($('examinees').value));
     var passed = Math.floor(Number($('passed').value));
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('请选择日期'); return; }
@@ -417,7 +494,7 @@
     }catch(e){ toast('备份内容不对，无法导入'); }
   });
 
-  ['confirmOverlay','exportOverlay','importOverlay'].forEach(function(id){
+  ['confirmOverlay','exportOverlay','importOverlay','calOverlay'].forEach(function(id){
     $(id).addEventListener('click', function(ev){ if(ev.target === this) hide(id); });
   });
 
