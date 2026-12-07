@@ -44,12 +44,10 @@
     border:1px solid var(--line); border-radius:10px; cursor:pointer; text-align:left;
   }
   .date-field:active{ border-color:var(--accent); }
-  .seg{ display:flex; gap:8px; }
-  .seg-btn{
-    flex:1; padding:11px 0; font-size:15px; font-weight:600; text-align:center;
-    background:var(--bg); color:var(--muted); border:1px solid var(--line); border-radius:10px; cursor:pointer;
+  .gear-info{
+    font-size:14px; padding:10px 12px; background:var(--bg); border:1px solid var(--line);
+    border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center;
   }
-  .seg-btn.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
   .cal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
   .cal-nav{ width:42px; height:40px; font-size:22px; background:var(--bg); border:1px solid var(--line); border-radius:10px; cursor:pointer; color:var(--ink); }
   .cal-title{ font-size:16px; font-weight:600; }
@@ -141,10 +139,8 @@
       <div class="metric rate"><div class="k">本月工资</div><div class="v" id="salary">—</div></div>
       <div class="metric"><div class="k">计算方式</div><div class="v" id="salaryRule" style="font-size:14px">—</div></div>
     </div>
-    <label>挡位</label>
-    <div class="seg">
-      <button type="button" class="seg-btn active" id="gearManual">手动挡（×100）</button>
-      <button type="button" class="seg-btn" id="gearAuto">自动挡（×80）</button>
+    <div class="gear-info" id="gearInfo" style="margin-top:12px">
+      <span>挡位</span><span id="gearInfoVal">手动挡（×100）</span>
     </div>
     <label>底薪（元）</label>
     <input type="number" id="baseSalary" inputmode="numeric" min="0" step="1">
@@ -199,6 +195,17 @@
     <div class="cal-grid" id="calGrid"></div>
     <div class="btns" style="margin-top:12px">
       <button class="btn cancel" id="calClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="gearOverlay">
+  <div class="sheet">
+    <div class="title">选择挡位</div>
+    <div class="msg">请选择你的教学挡位，选一次即可，之后自动记住。</div>
+    <div class="btns" style="flex-direction:column; gap:10px">
+      <button class="btn" id="gearPickManual">手动挡（提成 ×100）</button>
+      <button class="btn" id="gearPickAuto">自动挡（提成 ×80）</button>
     </div>
   </div>
 </div>
@@ -282,6 +289,7 @@
   function saveSalary(s){ try{ localStorage.setItem(SAL_KEY, JSON.stringify(s)); }catch(e){} }
   function loadGear(){ try{ var g = localStorage.getItem(GEAR_KEY); return (g === 'auto') ? 'auto' : 'manual'; }catch(e){ return 'manual'; } }
   function saveGear(g){ try{ localStorage.setItem(GEAR_KEY, g); }catch(e){} }
+  function hasGear(){ try{ return localStorage.getItem(GEAR_KEY) != null; }catch(e){ return false; } }
 
   function $(id){ return document.getElementById(id); }
   var toastTimer=null;
@@ -363,8 +371,7 @@
     $('salaryRule').textContent = sc.rule;
     $('baseSalary').value = sal.base;
     $('recruit4').checked = sal.recruit4;
-    $('gearManual').classList.toggle('active', gear === 'manual');
-    $('gearAuto').classList.toggle('active', gear === 'auto');
+    $('gearInfoVal').textContent = (gear === 'auto') ? '自动挡（×80）' : '手动挡（×100）';
 
     var md = $('monthDetail');
     if(s.monthRows.length===0){
@@ -522,11 +529,13 @@
   $('recruit4').addEventListener('change', function(){
     var s=loadSalary(); s.recruit4 = $('recruit4').checked; saveSalary(s); render();
   });
-  $('gearManual').addEventListener('click', function(){ saveGear('manual'); render(); });
-  $('gearAuto').addEventListener('click', function(){ saveGear('auto'); render(); });
+  $('gearInfo').addEventListener('click', function(){ show('gearOverlay'); });
+  $('gearPickManual').addEventListener('click', function(){ saveGear('manual'); hide('gearOverlay'); render(); });
+  $('gearPickAuto').addEventListener('click', function(){ saveGear('auto'); hide('gearOverlay'); render(); });
 
   resetForm();
   render();
+  if(!hasGear()){ show('gearOverlay'); }
 })();
 </script>
 </body>
