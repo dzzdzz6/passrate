@@ -109,6 +109,20 @@
   </div>
 
   <div class="card">
+    <h2>本月工资</h2>
+    <div class="grid">
+      <div class="metric rate"><div class="k">本月工资</div><div class="v" id="salary">—</div></div>
+      <div class="metric"><div class="k">计算方式</div><div class="v" id="salaryRule" style="font-size:14px">—</div></div>
+    </div>
+    <label>底薪（元）</label>
+    <input type="number" id="baseSalary" inputmode="numeric" min="0" step="1">
+    <label style="display:flex; align-items:center; gap:6px; margin-top:10px">
+      <input type="checkbox" id="recruit4" style="width:auto; margin:0"> 招生满 4 人（底薪 +1000）
+    </label>
+    <div class="hint">规则：通过率 &lt; 65% → 300 元；≥ 65% → 底薪 + 100×本月人数×通过率。</div>
+  </div>
+
+  <div class="card">
     <h2>记录一次考试</h2>
     <label>日期</label>
     <div class="chips">
@@ -189,6 +203,27 @@
 (function(){
   'use strict';
   var KEY = 'passrate_entries_v1';
+  var SAL_KEY = 'passrate_salary_v1';
+
+  function loadSalary(){
+    try{
+      var raw = localStorage.getItem(SAL_KEY);
+      var d = raw ? JSON.parse(raw) : {};
+      var b = Number(d.base);
+      return { base: (b >= 0 ? b : 1000), recruit4: !!d.recruit4 };
+    }catch(e){ return { base: 1000, recruit4: false }; }
+  }
+  function saveSalary(s){ try{ localStorage.setItem(SAL_KEY, JSON.stringify(s)); }catch(e){} }
+  function computeSalary(entries, base, recruit4){
+    var thisMonth = todayStr().slice(0,7);
+    var mE = 0, mP = 0;
+    entries.forEach(function(e){ if(monthOf(e.date)===thisMonth){ mE += Number(e.examinees)||0; mP += Number(e.passed)||0; } });
+    if(mE <= 0) return { amount: null, rule: '本月暂无记录' };
+    var r = rateOf(mE, mP);
+    if(r == null || r < 0.65) return { amount: 300, rule: '通过率不足 65%' };
+    var b = base + (recruit4 ? 1000 : 0);
+    return { amount: Math.round(b + 100*mE*r), rule: (recruit4 ? '底薪2000' : '底薪1000') + ' + 100×' + mE + '×' + fmtRate(r) };
+  }
 
   function pad(n){ return String(n).padStart(2,'0'); }
   function toStr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -286,6 +321,13 @@
     $('mPassed').textContent = String(s.month.passed);
     $('mRate').textContent = fmtRate(s.month.rate);
     $('mDays').textContent = String(s.month.days);
+
+    var sal = loadSalary();
+    var sc = computeSalary(data.entries, sal.base, sal.recruit4);
+    $('salary').textContent = sc.amount == null ? '—' : '¥' + sc.amount;
+    $('salaryRule').textContent = sc.rule;
+    $('baseSalary').value = sal.base;
+    $('recruit4').checked = sal.recruit4;
 
     var md = $('monthDetail');
     if(s.monthRows.length===0){
@@ -410,6 +452,17 @@
   // 点击遮罩关闭
   ['confirmOverlay','exportOverlay','importOverlay'].forEach(function(id){
     $(id).addEventListener('click', function(ev){ if(ev.target === this) hide(id); });
+  });
+
+  $('baseSalary').addEventListener('change', function(){
+    var s = loadSalary();
+    s.base = Math.max(0, Math.round(Number($('baseSalary').value) || 1000));
+    saveSalary(s); render();
+  });
+  $('recruit4').addEventListener('change', function(){
+    var s = loadSalary();
+    s.recruit4 = $('recruit4').checked;
+    saveSalary(s); render();
   });
 
   resetForm();
