@@ -78,6 +78,19 @@
   th{ color:var(--muted); font-weight:600; font-size:12.5px; }
   td .del{ color:var(--bad); font-size:13px; background:none; border:1px solid var(--bad); border-radius:8px; padding:4px 8px; cursor:pointer; }
   .empty{ color:var(--muted); text-align:center; padding:18px 0; font-size:14px; }
+  .tone-good{ color:var(--good); }
+  .tone-bad{ color:var(--bad); }
+  .metric .v.tone-good{ color:var(--good); }
+  .metric .v.tone-bad{ color:var(--bad); }
+  .day-card{ border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
+  .drow{ display:flex; justify-content:space-between; align-items:center; }
+  .drow .d{ font-size:15px; font-weight:600; }
+  .rate{ font-size:15px; font-weight:700; }
+  .bar{ height:8px; background:var(--line); border-radius:4px; margin:8px 0; overflow:hidden; }
+  .bar .fill{ height:100%; border-radius:4px; }
+  .bar .fill.tone-good{ background:var(--good); }
+  .bar .fill.tone-bad{ background:var(--bad); }
+  .dinfo{ display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--muted); }
   .hint{ color:var(--muted); font-size:12.5px; margin-top:6px; }
   .toast{
     position:fixed; left:50%; bottom:34px; transform:translateX(-50%);
@@ -336,6 +349,7 @@
     $('mExaminees').textContent = String(s.month.examinees);
     $('mPassed').textContent = String(s.month.passed);
     $('mRate').textContent = fmtRate(s.month.rate);
+    $('mRate').className = 'v' + (s.month.rate!=null ? (s.month.rate>=65 ? ' tone-good' : ' tone-bad') : '');
     $('mDays').textContent = String(s.month.days);
 
     var sal = loadSalary();
@@ -349,12 +363,16 @@
     if(s.monthRows.length===0){
       md.innerHTML = '<div class="empty">本月还没有记录</div>';
     }else{
-      var h = '<table><thead><tr><th>日期</th><th>考试</th><th>通过</th><th>通过率</th><th></th></tr></thead><tbody>';
+      var h = '';
       s.monthRows.forEach(function(r){
-        h += '<tr><td>'+esc(r.date.slice(5))+'</td><td>'+r.ex+'</td><td>'+r.ps+'</td><td>'+fmtRate(r.rate)+'</td>'
-           + '<td><button class="del" data-date="'+esc(r.date)+'">删除</button></td></tr>';
+        var tone = (r.rate!=null && r.rate>=65) ? 'tone-good' : 'tone-bad';
+        var pct = (r.rate!=null) ? Math.min(100, r.rate) : 0;
+        h += '<div class="day-card">'
+           + '<div class="drow"><span class="d">'+esc(r.date.slice(5))+'</span><span class="rate '+tone+'">'+fmtRate(r.rate)+'</span></div>'
+           + '<div class="bar"><div class="fill '+tone+'" style="width:'+pct+'%"></div></div>'
+           + '<div class="dinfo"><span>考试 '+r.ex+' 人 · 通过 '+r.ps+' 人</span><button class="del" data-date="'+esc(r.date)+'">删除</button></div>'
+           + '</div>';
       });
-      h += '</tbody></table>';
       md.innerHTML = h;
     }
 
@@ -364,7 +382,8 @@
     }else{
       var hh = '<table><thead><tr><th>月份</th><th>参考</th><th>通过</th><th>通过率</th></tr></thead><tbody>';
       s.historyRows.forEach(function(r){
-        hh += '<tr><td>'+esc(r.label)+'</td><td>'+r.examinees+'</td><td>'+r.passed+'</td><td>'+fmtRate(r.rate)+'</td></tr>';
+        var tone = (r.rate!=null && r.rate>=65) ? 'tone-good' : 'tone-bad';
+        hh += '<tr><td>'+esc(r.label)+'</td><td>'+r.examinees+'</td><td>'+r.passed+'</td><td class="'+tone+'">'+fmtRate(r.rate)+'</td></tr>';
       });
       hh += '</tbody></table>';
       hs.innerHTML = hh;
