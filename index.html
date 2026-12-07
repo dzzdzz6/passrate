@@ -45,12 +45,11 @@
   }
   .chip.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
   .chip:active{ opacity:.85; }
-  input, textarea{
+  input{
     width:100%; font-size:16px; color:var(--ink); background:var(--bg);
     border:1px solid var(--line); border-radius:10px; padding:11px 12px; outline:none;
   }
-  input:focus, textarea:focus{ border-color:var(--accent); }
-  textarea{ min-height:90px; resize:vertical; line-height:1.6; }
+  input:focus{ border-color:var(--accent); }
   .btn{
     display:block; width:100%; margin-top:14px; padding:13px; font-size:16px; font-weight:600;
     background:var(--accent); color:var(--accent-ink); border:none; border-radius:12px; cursor:pointer;
@@ -59,19 +58,9 @@
   .btn.ghost{ background:transparent; color:var(--muted); border:1px solid var(--line); margin-top:8px; }
   .row-tools{ display:flex; gap:8px; }
   .row-tools .btn{ flex:1; margin-top:0; }
-  .add-row{ display:flex; gap:8px; align-items:center; margin-top:4px; }
-  .add-row input{ flex:1; width:auto; margin:0; }
-  .add-row .btn{ width:auto; flex:none; margin-top:0; padding:11px 18px; }
-  .name-row{ display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
-  .name-row .name{ flex:1; font-size:15px; }
-  .mark{ width:42px; height:34px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--muted); font-size:16px; cursor:pointer; }
-  .mark.pass.on{ background:#d1fae5; color:var(--good); border-color:var(--good); font-weight:700; }
-  .mark.fail.on{ background:#fee2e2; color:var(--bad); border-color:var(--bad); font-weight:700; }
-  .rate-preview{ font-size:14px; margin:10px 0 0; }
   table{ width:100%; border-collapse:collapse; font-size:14px; }
   th,td{ text-align:center; padding:8px 4px; border-bottom:1px solid var(--line); }
   th{ color:var(--muted); font-weight:600; font-size:12.5px; }
-  td.names{ text-align:left; font-size:13px; }
   td .del{ color:var(--bad); font-size:13px; background:none; border:1px solid var(--bad); border-radius:8px; padding:4px 8px; cursor:pointer; }
   .empty{ color:var(--muted); text-align:center; padding:18px 0; font-size:14px; }
   .hint{ color:var(--muted); font-size:12.5px; margin-top:6px; }
@@ -96,6 +85,10 @@
   .sheet .btns .btn{ margin-top:0; flex:1; }
   .sheet .btns .btn.cancel{ background:var(--bg); color:var(--muted); border:1px solid var(--line); }
   .sheet .btns .btn.danger{ background:var(--bad); }
+  textarea{
+    width:100%; min-height:110px; font-size:13px; background:var(--bg); color:var(--ink);
+    border:1px solid var(--line); border-radius:10px; padding:10px; outline:none; resize:vertical;
+  }
 </style>
 </head>
 <body>
@@ -137,18 +130,12 @@
       <button type="button" class="chip active" id="btnToday">今天</button>
     </div>
     <input type="date" id="date" style="margin-top:8px">
-    <label>你的教练名字</label>
-    <input type="text" id="coachName">
-    <button class="btn" id="importFileBtn" style="margin-top:12px">导入名单文件</button>
-    <input type="file" id="fileInput" accept=".xls,.xlsx,.csv" style="display:none">
-    <div id="nameList"></div>
-    <label>手动添加学员（名单里没有的）</label>
-    <div class="add-row">
-      <input type="text" id="manualName" placeholder="输入学员姓名">
-      <button class="btn" id="addNameBtn">添加</button>
-    </div>
+    <label>考试人数</label>
+    <input type="number" id="examinees" inputmode="numeric" min="0" step="1" placeholder="当天参考总人数">
+    <label>通过人数</label>
+    <input type="number" id="passed" inputmode="numeric" min="0" step="1" placeholder="当天通过人数">
     <button class="btn" id="saveBtn">保存</button>
-    <div class="hint">导入文件自动筛学员；名单里没有的，可手动输入姓名添加，再给每人打 ✓ / ×。</div>
+    <div class="hint">同一天重复保存会覆盖当天的数据。</div>
   </div>
 
   <div class="card">
@@ -208,13 +195,11 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="xlsx.full.min.js"></script>
 <script>
 (function(){
   'use strict';
   var KEY = 'passrate_entries_v1';
   var SAL_KEY = 'passrate_salary_v1';
-  var COACH_KEY = 'passrate_coach';
 
   function pad(n){ return String(n).padStart(2,'0'); }
   function toStr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -249,15 +234,6 @@
     }catch(e){ return { base:1000, recruit4:false }; }
   }
   function saveSalary(s){ try{ localStorage.setItem(SAL_KEY, JSON.stringify(s)); }catch(e){} }
-  function loadCoach(){ try{ return localStorage.getItem(COACH_KEY) || ''; }catch(e){ return ''; } }
-  function saveCoach(n){ try{ localStorage.setItem(COACH_KEY, n); }catch(e){} }
-
-  function entryCounts(e){
-    if(e.names && Array.isArray(e.names)){
-      return { ex: e.names.length, ps: e.names.filter(function(n){ return n.pass; }).length };
-    }
-    return { ex: Number(e.examinees)||0, ps: Number(e.passed)||0 };
-  }
 
   function $(id){ return document.getElementById(id); }
   var toastTimer=null;
@@ -281,18 +257,12 @@
     var thisMonth = todayStr().slice(0,7);
     var mE=0, mP=0;
     var monthEntries = entries.filter(function(e){ return monthOf(e.date)===thisMonth; });
-    monthEntries.forEach(function(e){ var c=entryCounts(e); mE+=c.ex; mP+=c.ps; });
+    monthEntries.forEach(function(e){ mE += Number(e.examinees)||0; mP += Number(e.passed)||0; });
 
     var sorted = monthEntries.slice().sort(function(a,b){ return a.date<b.date?1:-1; });
     var monthRows = sorted.map(function(e){
-      var c = entryCounts(e);
-      var names;
-      if(e.names && Array.isArray(e.names)){
-        names = e.names.map(function(n){ return n.name + (n.pass?'✓':'×'); }).join('、');
-      } else {
-        names = '考试'+c.ex+' 通过'+c.ps;
-      }
-      return { date:e.date, ex:c.ex, ps:c.ps, rate:rateOf(c.ex,c.ps), names:names };
+      var ex=Number(e.examinees)||0, ps=Number(e.passed)||0;
+      return { date:e.date, ex:ex, ps:ps, rate:rateOf(ex,ps) };
     });
 
     var byMonth={};
@@ -300,8 +270,8 @@
       var m=monthOf(e.date);
       if(!/^\d{4}-\d{2}$/.test(m)) return;
       if(!byMonth[m]) byMonth[m]={examinees:0,passed:0};
-      var c=entryCounts(e);
-      byMonth[m].examinees += c.ex; byMonth[m].passed += c.ps;
+      byMonth[m].examinees += Number(e.examinees)||0;
+      byMonth[m].passed += Number(e.passed)||0;
     });
     var historyRows = Object.keys(byMonth).sort(function(a,b){ return a<b?1:-1; }).map(function(m){
       var g=byMonth[m];
@@ -314,7 +284,7 @@
   function computeSalary(entries, base, recruit4){
     var thisMonth = todayStr().slice(0,7);
     var mE=0, mP=0;
-    entries.forEach(function(e){ if(monthOf(e.date)===thisMonth){ var c=entryCounts(e); mE+=c.ex; mP+=c.ps; } });
+    entries.forEach(function(e){ if(monthOf(e.date)===thisMonth){ mE += Number(e.examinees)||0; mP += Number(e.passed)||0; } });
     if(mE<=0) return { amount:null, rule:'本月暂无记录' };
     var r = rateOf(mE,mP);
     var recruit = recruit4 ? 1000 : 0;
@@ -342,15 +312,14 @@
     $('salaryRule').textContent = sc.rule;
     $('baseSalary').value = sal.base;
     $('recruit4').checked = sal.recruit4;
-    $('coachName').value = loadCoach();
 
     var md = $('monthDetail');
     if(s.monthRows.length===0){
       md.innerHTML = '<div class="empty">本月还没有记录</div>';
     }else{
-      var h = '<table><thead><tr><th>日期</th><th>名单</th><th>通过率</th><th></th></tr></thead><tbody>';
+      var h = '<table><thead><tr><th>日期</th><th>考试</th><th>通过</th><th>通过率</th><th></th></tr></thead><tbody>';
       s.monthRows.forEach(function(r){
-        h += '<tr><td>'+esc(r.date.slice(5))+'</td><td class="names">'+esc(r.names)+'</td><td>'+r.ex+'/'+r.ps+' '+fmtRate(r.rate)+'</td>'
+        h += '<tr><td>'+esc(r.date.slice(5))+'</td><td>'+r.ex+'</td><td>'+r.ps+'</td><td>'+fmtRate(r.rate)+'</td>'
            + '<td><button class="del" data-date="'+esc(r.date)+'">删除</button></td></tr>';
       });
       h += '</tbody></table>';
@@ -370,90 +339,10 @@
     }
   }
 
-  // ---- 名单 + 打勾 ----
-  var marks = {};
-  var currentNames = [];
-  function renderNameList(){
-    var names = currentNames;
-    var el = $('nameList');
-    if(names.length===0){ el.innerHTML='<div class="empty">还没导入学员，点上面「导入名单文件」</div>'; return; }
-    var pass = names.filter(function(n){ return marks[n]===true; }).length;
-    var html = '<div class="rate-preview">通过率：<b>'+pass+'</b> / '+names.length+' = <b>'+fmtRate(rateOf(names.length, pass))+'</b></div>';
-    names.forEach(function(n,i){
-      var st = marks[n];
-      html += '<div class="name-row">'
-            + '<span class="name">'+esc(n)+'</span>'
-            + '<button class="mark pass'+(st===true?' on':'')+'" data-i="'+i+'" data-mark="1">✓</button>'
-            + '<button class="mark fail'+(st===false?' on':'')+'" data-i="'+i+'" data-mark="0">×</button>'
-            + '</div>';
-    });
-    el.innerHTML = html;
-  }
-  $('nameList').addEventListener('click', function(ev){
-    var btn = ev.target.closest('.mark');
-    if(!btn) return;
-    var i = Number(btn.getAttribute('data-i'));
-    var name = currentNames[i];
-    if(!name) return;
-    marks[name] = (btn.getAttribute('data-mark') === '1');
-    renderNameList();
-  });
-
-  // 手动添加学员
-  function addManualName(){
-    var nm = $('manualName').value.trim();
-    if(!nm){ toast('请输入学员姓名'); return; }
-    if(currentNames.indexOf(nm) >= 0){ toast('这个名字已经在列表里了'); return; }
-    currentNames.push(nm);
-    $('manualName').value = '';
-    renderNameList();
-  }
-  $('addNameBtn').addEventListener('click', addManualName);
-  $('manualName').addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); addManualName(); } });
-
-  // 导入文件：解析 xls/xlsx/csv，按教练名字筛选
-  $('coachName').addEventListener('change', function(){ saveCoach($('coachName').value.trim()); });
-  $('importFileBtn').addEventListener('click', function(){ $('fileInput').click(); });
-  $('fileInput').addEventListener('change', function(){
-    var f = $('fileInput').files[0];
-    if(!f) return;
-    var reader = new FileReader();
-    reader.onload = function(e){
-      try{
-        var wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
-        var sh = wb.Sheets[wb.SheetNames[0]];
-        var rows = XLSX.utils.sheet_to_json(sh, {header:1, defval:''});
-        if(!rows || rows.length === 0){ toast('文件里没有数据'); return; }
-        var header = rows[0].map(function(h){ return String(h).trim(); });
-        var nameIdx = header.indexOf('学员姓名');
-        var coachIdx = header.indexOf('科目三绑定教练');
-        if(nameIdx < 0){ toast('没找到「学员姓名」这一列'); return; }
-        var coach = $('coachName').value.trim();
-        if(!coach){ toast('请先填你的教练名字'); return; }
-        var names = [];
-        for(var i=1; i<rows.length; i++){
-          var row = rows[i];
-          var coachCell = coachIdx >= 0 ? String(row[coachIdx] || '').trim() : '';
-          if(coachIdx >= 0 && coachCell.indexOf(coach) < 0) continue;
-          var nm = String(row[nameIdx] || '').trim();
-          if(nm) names.push(nm);
-        }
-        if(names.length === 0){ toast('没筛出学员，检查教练名字是否和列表一致'); return; }
-        currentNames = names;
-        marks = {};
-        renderNameList();
-        toast('已导入 ' + names.length + ' 名学员');
-      }catch(err){ toast('解析失败：' + (err && err.message ? err.message : '文件格式不对')); }
-      finally{ $('fileInput').value = ''; }
-    };
-    reader.readAsArrayBuffer(f);
-  });
-
   function resetForm(){
     $('date').value = todayStr();
-    currentNames = [];
-    marks = {};
-    renderNameList();
+    $('examinees').value = '';
+    $('passed').value = '';
     syncDateChips();
   }
   function syncDateChips(){
@@ -467,18 +356,17 @@
 
   $('saveBtn').addEventListener('click', function(){
     var date = $('date').value;
-    var names = currentNames;
+    var examinees = Math.floor(Number($('examinees').value));
+    var passed = Math.floor(Number($('passed').value));
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('请选择日期'); return; }
-    if(names.length===0){ toast('请先导入名单文件'); return; }
-    var unmarked = names.filter(function(n){ return marks[n]!==true && marks[n]!==false; });
-    if(unmarked.length>0){ toast('还有 '+unmarked.length+' 人没打✓×'); return; }
-    var rec = { date:date, names: names.map(function(n){ return { name:n, pass: marks[n]===true }; }) };
+    if(!isFinite(examinees) || examinees<=0){ toast('请填考试人数'); return; }
+    if(!isFinite(passed) || passed<0 || passed>examinees){ toast('通过人数要在 0 和考试人数之间'); return; }
     var data = load();
     var idx = data.entries.findIndex(function(e){ return e.date===date; });
-    if(idx>=0) data.entries[idx] = rec; else data.entries.push(rec);
+    if(idx>=0) data.entries[idx] = {date:date, examinees:examinees, passed:passed};
+    else data.entries.push({date:date, examinees:examinees, passed:passed});
     save(data);
-    var passCount = rec.names.filter(function(n){ return n.pass; }).length;
-    toast(date+' 已保存，通过率 '+fmtRate(rateOf(rec.names.length, passCount)));
+    toast(date+' 已保存，通过率 '+fmtRate(rateOf(examinees,passed)));
     resetForm();
     render();
   });
