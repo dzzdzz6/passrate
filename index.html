@@ -119,7 +119,7 @@
     <label style="display:flex; align-items:center; gap:6px; margin-top:10px">
       <input type="checkbox" id="recruit4" style="width:auto; margin:0"> 招生满 4 人（底薪 +1000）
     </label>
-    <div class="hint">规则：通过率 &lt; 65% → 300 元；≥ 65% → 底薪 + 100×本月人数×通过率。</div>
+    <div class="hint">规则：招生满4人 +1000 始终有效；通过率 &lt; 65% → 300 元；≥ 65% → 底薪1000 + 100×人数×通过率。</div>
   </div>
 
   <div class="card">
@@ -220,11 +220,13 @@
     entries.forEach(function(e){ if(monthOf(e.date)===thisMonth){ mE += Number(e.examinees)||0; mP += Number(e.passed)||0; } });
     if(mE <= 0) return { amount: null, rule: '本月暂无记录' };
     var r = rateOf(mE, mP);
-    if(r == null || r < 65) return { amount: 300, rule: '通过率不足 65%' };
-    var b = base + (recruit4 ? 1000 : 0);
+    var recruit = recruit4 ? 1000 : 0;
+    if(r == null || r < 65){
+      return { amount: 300 + recruit, rule: recruit4 ? '300 + 招生1000' : '300（未达65%）' };
+    }
     var rateDec = r / 100;
-    var amount = Math.round(b + (mE * 100) * rateDec);
-    return { amount: amount, rule: (recruit4 ? '底薪2000' : '底薪1000') + ' + ' + mE + '人×100×' + fmtRate(r) };
+    var amount = Math.round(base + recruit + (mE * 100) * rateDec);
+    return { amount: amount, rule: '底薪' + base + (recruit4 ? '+招生1000' : '') + ' + ' + mE + '人×100×' + fmtRate(r) };
   }
 
   function pad(n){ return String(n).padStart(2,'0'); }
