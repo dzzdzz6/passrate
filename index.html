@@ -38,13 +38,6 @@
   .metric .v{ font-size:22px; font-weight:700; margin-top:2px; word-break:break-all; }
   .metric.rate .v{ color:var(--accent); }
   label{ display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
-  .chips{ display:flex; gap:8px; }
-  .chip{
-    flex:1; padding:11px 0; font-size:15px; font-weight:600; text-align:center;
-    background:var(--bg); color:var(--muted); border:1px solid var(--line); border-radius:10px; cursor:pointer;
-  }
-  .chip.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
-  .chip:active{ opacity:.85; }
   .date-field{
     width:100%; display:flex; justify-content:space-between; align-items:center;
     padding:11px 12px; font-size:16px; color:var(--ink); background:var(--bg);
@@ -153,11 +146,7 @@
   <div class="card">
     <h2>记录一次考试</h2>
     <label>日期</label>
-    <div class="chips">
-      <button type="button" class="chip" id="btnYesterday">昨天</button>
-      <button type="button" class="chip active" id="btnToday">今天</button>
-    </div>
-    <button type="button" class="date-field" id="dateField" style="margin-top:8px">
+    <button type="button" class="date-field" id="dateField">
       <span id="dateText">今天</span>
       <span>📅</span>
     </button>
@@ -416,13 +405,8 @@
     }
     $('calGrid').innerHTML = html;
   }
-  function syncDateChips(){
-    $('btnToday').classList.toggle('active', selectedDate === todayStr());
-    $('btnYesterday').classList.toggle('active', selectedDate === yestStr());
-  }
   function updateDateUI(){
     $('dateText').textContent = fmtDate(selectedDate);
-    syncDateChips();
   }
   $('dateField').addEventListener('click', function(){
     calY = Number(selectedDate.slice(0,4));
@@ -440,9 +424,6 @@
     updateDateUI();
     hide('calOverlay');
   });
-  $('btnToday').addEventListener('click', function(){ selectedDate = todayStr(); updateDateUI(); });
-  $('btnYesterday').addEventListener('click', function(){ selectedDate = yestStr(); updateDateUI(); });
-
   function resetForm(){
     selectedDate = todayStr();
     $('examinees').value = '';
