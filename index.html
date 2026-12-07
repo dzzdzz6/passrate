@@ -134,15 +134,19 @@
       <button type="button" class="chip active" id="btnToday">今天</button>
     </div>
     <input type="date" id="date" style="margin-top:8px">
+    <label>你的教练名字（用于筛选）</label>
+    <input type="text" id="coachName" placeholder="例如：谭学才">
     <label>学员名单（每行一个名字）</label>
     <textarea id="nameInput" placeholder="每行一个名字，例如：&#10;张三&#10;李四"></textarea>
     <div class="row-tools" style="margin-top:8px">
+      <button class="btn ghost" id="importBtn">导入文件</button>
       <button class="btn ghost" id="pasteBtn">粘贴名单</button>
       <button class="btn ghost" id="clearNamesBtn">清空</button>
     </div>
+    <input type="file" id="fileInput" accept=".xls,.xlsx,.csv" style="display:none">
     <div id="nameList"></div>
     <button class="btn" id="saveBtn">保存</button>
-    <div class="hint">把名字填进去（或点「粘贴名单」），给每人打 ✓（通过）或 ×（没过），再保存。</div>
+    <div class="hint">点「导入文件」选导出名单（.xls/.xlsx），会自动按你的教练名字筛出学员；也可以手动粘贴名字。</div>
   </div>
 
   <div class="card">
@@ -202,11 +206,13 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="xlsx.full.min.js"></script>
 <script>
 (function(){
   'use strict';
   var KEY = 'passrate_entries_v1';
   var SAL_KEY = 'passrate_salary_v1';
+  var COACH_KEY = 'passrate_coach';
 
   function pad(n){ return String(n).padStart(2,'0'); }
   function toStr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -241,6 +247,8 @@
     }catch(e){ return { base:1000, recruit4:false }; }
   }
   function saveSalary(s){ try{ localStorage.setItem(SAL_KEY, JSON.stringify(s)); }catch(e){} }
+  function loadCoach(){ try{ return localStorage.getItem(COACH_KEY) || ''; }catch(e){ return ''; } }
+  function saveCoach(n){ try{ localStorage.setItem(COACH_KEY, n); }catch(e){} }
 
   function entryCounts(e){
     if(e.names && Array.isArray(e.names)){
@@ -332,6 +340,7 @@
     $('salaryRule').textContent = sc.rule;
     $('baseSalary').value = sal.base;
     $('recruit4').checked = sal.recruit4;
+    $('coachName').value = loadCoach();
 
     var md = $('monthDetail');
     if(s.monthRows.length===0){
@@ -392,6 +401,44 @@
     renderNameList();
   });
   $('clearNamesBtn').addEventListener('click', function(){ $('nameInput').value=''; marks={}; renderNameList(); });
+
+  // 导入文件：解析 xls/xlsx/csv，按教练名字筛选
+  $('coachName').addEventListener('change', function(){ saveCoach($('coachName').value.trim()); });
+  $('importBtn').addEventListener('click', function(){ $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function(){
+    var f = $('fileInput').files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(e){
+      try{
+        var wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+        var sh = wb.Sheets[wb.SheetNames[0]];
+        var rows = XLSX.utils.sheet_to_json(sh, {header:1, defval:''});
+        if(!rows || rows.length === 0){ toast('文件里没有数据'); return; }
+        var header = rows[0].map(function(h){ return String(h).trim(); });
+        var nameIdx = header.indexOf('学员姓名');
+        var coachIdx = header.indexOf('科目三绑定教练');
+        if(nameIdx < 0){ toast('没找到「学员姓名」这一列'); return; }
+        var coach = $('coachName').value.trim();
+        if(!coach){ toast('请先填你的教练名字'); return; }
+        var names = [];
+        for(var i=1; i<rows.length; i++){
+          var row = rows[i];
+          var coachCell = coachIdx >= 0 ? String(row[coachIdx] || '').trim() : '';
+          if(coachIdx >= 0 && coachCell.indexOf(coach) < 0) continue;
+          var nm = String(row[nameIdx] || '').trim();
+          if(nm) names.push(nm);
+        }
+        if(names.length === 0){ toast('没筛出学员，检查教练名字是否和列表一致'); return; }
+        $('nameInput').value = names.join('\n');
+        marks = {};
+        renderNameList();
+        toast('已导入 ' + names.length + ' 名学员');
+      }catch(err){ toast('解析失败：' + (err && err.message ? err.message : '文件格式不对')); }
+      finally{ $('fileInput').value = ''; }
+    };
+    reader.readAsArrayBuffer(f);
+  });
 
   function pasteFill(text){
     if(!text) { toast('剪贴板里没有文字'); return; }
