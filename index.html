@@ -44,6 +44,12 @@
     border:1px solid var(--line); border-radius:10px; cursor:pointer; text-align:left;
   }
   .date-field:active{ border-color:var(--accent); }
+  .seg{ display:flex; gap:8px; }
+  .seg-btn{
+    flex:1; padding:11px 0; font-size:15px; font-weight:600; text-align:center;
+    background:var(--bg); color:var(--muted); border:1px solid var(--line); border-radius:10px; cursor:pointer;
+  }
+  .seg-btn.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
   .cal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
   .cal-nav{ width:42px; height:40px; font-size:22px; background:var(--bg); border:1px solid var(--line); border-radius:10px; cursor:pointer; color:var(--ink); }
   .cal-title{ font-size:16px; font-weight:600; }
@@ -135,12 +141,17 @@
       <div class="metric rate"><div class="k">本月工资</div><div class="v" id="salary">—</div></div>
       <div class="metric"><div class="k">计算方式</div><div class="v" id="salaryRule" style="font-size:14px">—</div></div>
     </div>
+    <label>挡位</label>
+    <div class="seg">
+      <button type="button" class="seg-btn active" id="gearManual">手动挡（×100）</button>
+      <button type="button" class="seg-btn" id="gearAuto">自动挡（×80）</button>
+    </div>
     <label>底薪（元）</label>
     <input type="number" id="baseSalary" inputmode="numeric" min="0" step="1">
     <label style="display:flex; align-items:center; gap:6px; margin-top:10px">
       <input type="checkbox" id="recruit4" style="width:auto; margin:0"> 招生满 4 人（底薪 +1000）
     </label>
-    <div class="hint">规则：招生满4人 +1000 始终有效；通过率 &lt; 65% → 300 元；≥ 65% → 底薪1000 + 100×人数×通过率。</div>
+    <div class="hint">规则：招生满4人 +1000 始终有效；通过率 &lt; 65% → 300 元；≥ 65% → 底薪 + 挡位×人数×通过率（手动×100、自动×80）。</div>
   </div>
 
   <div class="card">
@@ -234,6 +245,7 @@
   'use strict';
   var KEY = 'passrate_entries_v1';
   var SAL_KEY = 'passrate_salary_v1';
+  var GEAR_KEY = 'passrate_gear';
 
   function pad(n){ return String(n).padStart(2,'0'); }
   function toStr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -268,6 +280,8 @@
     }catch(e){ return { base:1000, recruit4:false }; }
   }
   function saveSalary(s){ try{ localStorage.setItem(SAL_KEY, JSON.stringify(s)); }catch(e){} }
+  function loadGear(){ try{ var g = localStorage.getItem(GEAR_KEY); return (g === 'auto') ? 'auto' : 'manual'; }catch(e){ return 'manual'; } }
+  function saveGear(g){ try{ localStorage.setItem(GEAR_KEY, g); }catch(e){} }
 
   function $(id){ return document.getElementById(id); }
   var toastTimer=null;
@@ -315,7 +329,7 @@
     return { monthLabel:monthLabel(thisMonth), month:{ examinees:mE, passed:mP, rate:rateOf(mE,mP), days:monthEntries.length }, monthRows:monthRows, historyRows:historyRows };
   }
 
-  function computeSalary(entries, base, recruit4){
+  function computeSalary(entries, base, recruit4, mult){
     var thisMonth = todayStr().slice(0,7);
     var mE=0, mP=0;
     entries.forEach(function(e){ if(monthOf(e.date)===thisMonth){ mE += Number(e.examinees)||0; mP += Number(e.passed)||0; } });
@@ -324,8 +338,8 @@
     var recruit = recruit4 ? 1000 : 0;
     if(r==null || r<65){ return { amount: 300+recruit, rule: recruit4 ? '300 + 招生1000' : '300（未达65%）' }; }
     var rateDec = r/100;
-    var amount = Math.round(base + recruit + (mE*100)*rateDec);
-    return { amount:amount, rule: '底薪'+base+(recruit4?'+招生1000':'')+' + '+mE+'人×100×'+fmtRate(r) };
+    var amount = Math.round(base + recruit + (mE*mult)*rateDec);
+    return { amount:amount, rule: '底薪'+base+(recruit4?'+招生1000':'')+' + '+mE+'人×'+mult+'×'+fmtRate(r) };
   }
 
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -342,11 +356,15 @@
     $('mDays').textContent = String(s.month.days);
 
     var sal = loadSalary();
-    var sc = computeSalary(data.entries, sal.base, sal.recruit4);
+    var gear = loadGear();
+    var mult = (gear === 'auto') ? 80 : 100;
+    var sc = computeSalary(data.entries, sal.base, sal.recruit4, mult);
     $('salary').textContent = sc.amount==null ? '—' : '¥'+sc.amount;
     $('salaryRule').textContent = sc.rule;
     $('baseSalary').value = sal.base;
     $('recruit4').checked = sal.recruit4;
+    $('gearManual').classList.toggle('active', gear === 'manual');
+    $('gearAuto').classList.toggle('active', gear === 'auto');
 
     var md = $('monthDetail');
     if(s.monthRows.length===0){
@@ -504,6 +522,8 @@
   $('recruit4').addEventListener('change', function(){
     var s=loadSalary(); s.recruit4 = $('recruit4').checked; saveSalary(s); render();
   });
+  $('gearManual').addEventListener('click', function(){ saveGear('manual'); render(); });
+  $('gearAuto').addEventListener('click', function(){ saveGear('auto'); render(); });
 
   resetForm();
   render();
