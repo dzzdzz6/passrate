@@ -147,7 +147,7 @@
     <label style="display:flex; align-items:center; gap:6px; margin-top:10px">
       <input type="checkbox" id="recruit4" style="width:auto; margin:0"> 招生满 4 人（底薪 +1000）
     </label>
-    <div class="hint">规则：招生满4人 +1000 始终有效；通过率 &lt; 65% → 300 元；≥ 65% → 底薪 + 挡位×人数×通过率（手动×100、自动×80）。</div>
+    <div class="hint">规则：招生满4人 +1000 始终有效；通过率 &lt; 65% → 300 元；≥ 65% → 底薪 + 挡位×通过人数×通过率（手动×100、自动×80）。</div>
   </div>
 
   <div class="card">
@@ -346,8 +346,8 @@
     var recruit = recruit4 ? 1000 : 0;
     if(r==null || r<65){ return { amount: 300+recruit, rule: recruit4 ? '300 + 招生1000' : '300（未达65%）' }; }
     var rateDec = r/100;
-    var amount = Math.round(base + recruit + (mE*mult)*rateDec);
-    return { amount:amount, rule: '底薪'+base+(recruit4?'+招生1000':'')+' + '+mE+'人×'+mult+'×'+fmtRate(r) };
+    var amount = Math.round(base + recruit + (mP*mult)*rateDec);
+    return { amount:amount, rule: '底薪'+base+(recruit4?'+招生1000':'')+' + 通过'+mP+'人×'+mult+'×'+fmtRate(r) };
   }
 
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
