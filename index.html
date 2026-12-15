@@ -987,7 +987,8 @@
       cert: r.certificateCode || '',
       phone: r.studentMobile || r.phoneNum || '',
       examDate: String(r.examDate || '').slice(0,10),
-      session: r.examTimes || r.examSession || '',
+      session: r.examSession || '',   // 教练接口一般不含，后面用已约考数据补
+      times: r.examTimes || '',       // 考试次数，如 "1"
       subject: r.subject || '',
       status: r.status || ''
     };
@@ -996,7 +997,8 @@
     return {
       id: r.studentId || '', name: r.studentName || '', cert: r.certificateCode || '',
       phone: r.phoneNum || '', examDate: String(r.examDate || '').slice(0,10),
-      session: r.examSession || '', subject: r.subject || '', status: ''
+      session: r.examSession || '', times: r.examTimes || '',
+      subject: r.subject || '', status: ''
     };
   }
   function listOf(d){ return d.list || []; }
@@ -1170,6 +1172,27 @@
 
     var plan = buildPlan(a, subject);
 
+    /* 用「已约考」的数据补考试时段（examSession），按 studentId 对齐 */
+    function enrichTime(cur, res){
+      if(!res || res.kind !== 'coach' || !res.rows || !res.rows.length) return Promise.resolve(res);
+      var hint = $('dsHint');
+      if(hint) hint.textContent = '正在补考试时段…';
+      return fetchPaged(cur.host, APPOINTED_PATH, buildAppointed(cur, subject, '1'),
+                        cur.token, flattenAppointed, '已约考时段')
+        .catch(function(){ return { rows: [] }; })
+        .then(function(r2){
+          var rows2 = (r2 && r2.rows) || [];
+          var map = {};
+          rows2.forEach(function(x){
+            if(x && x.studentId && x.examSession) map[String(x.studentId)] = String(x.examSession);
+          });
+          res.timeMap = map;
+          res.timeSample = rows2[0] || null;
+          res.timeCount = rows2.length;
+          return res;
+        });
+    }
+
     function attempt(retried){
       var cur = state.auth || a;
       return pullMine(cur, subject, function(n){
@@ -1178,7 +1201,7 @@
       }).then(function(rows){
         if(rows && rows.length){
           state.tryLog = [{ attempt:'我的学员(已约考+合格+待补考)', rows: rows.length }];
-          return { rows: rows, kind: 'coach', json: null };
+          return enrichTime(cur, { rows: rows, kind: 'coach', json: null });
         }
         // 一个都没有才退回全校兜底
         return tryAll(buildPlan(cur, subject), cur.host, cur.token);
@@ -1197,9 +1220,16 @@
     attempt(false).then(function(res){
       state.tryLog = res.log;
       state.lastRaw = res.json;
+      state.timeSample = res.timeSample || null;
+      state.timeCount = res.timeCount || 0;
 
       var all = res.rows.map(function(r){
-        return res.kind === 'coach' ? normCoach(r) : normAppointed(r);
+        var o = res.kind === 'coach' ? normCoach(r) : normAppointed(r);
+        // 教练接口没有时段，用已约考数据补上
+        if(res.timeMap && o.id && res.timeMap[String(o.id)]){
+          o.session = res.timeMap[String(o.id)];
+        }
+        return o;
       });
       all = all.filter(function(r){ return !!r.examDate; });
 
@@ -1361,8 +1391,13 @@
     if(m) return Number(m[1]);
     return null;
   }
+  function timeTextOf(r){
+    if(hourOf(r.session) != null) return r.session;   // 优先时段字段
+    if(hourOf(r.times) != null) return r.times;       // 其次考试次数（若是时间格式）
+    return r.session || '';
+  }
   function slotOf(r){
-    var hh = hourOf(r.session);
+    var hh = hourOf(timeTextOf(r));
     if(hh == null) return 'other';
     if(hh >= 8 && hh < 12) return 'am';
     if(hh >= 12 && hh < 16) return 'pm';
@@ -1374,10 +1409,11 @@
     var m = state.marks[k] || '';
     var isManual = !!r.manual;
     var cls = 'ds-stu' + (isManual ? ' manual' : '') + (m ? ' done-' + m : '');
+    var tm = r.manual ? '' : timeTextOf(r);
     return '<div class="' + cls + '" data-k="' + esc(k) + '">'
          +   (isManual ? '<button type="button" class="rm" data-rm="' + esc(k) + '">×</button>' : '')
          +   '<div class="nm">' + esc(r.name || '—') + '</div>'
-         +   (r.session ? '<div class="tm">' + esc(r.session) + '</div>' : '')
+         +   (tm ? '<div class="tm">' + esc(tm) + '</div>' : '')
          +   '<div class="ops">'
          +     '<button type="button" class="op pass' + (m === 'pass' ? ' on' : '') + '" data-m="pass">通过</button>'
          +     '<button type="button" class="op fail' + (m === 'fail' ? ' on' : '') + '" data-m="fail">挂科</button>'
@@ -1577,6 +1613,8 @@
       tokenHead: String(a.token || '').slice(0, 16),
       subject: state.subject, date: state.date,
       allRows: state.all.length, dayRows: state.rows.length,
+      timeCount: state.timeCount || 0,
+      timeSample: state.timeSample || null,
       attempts: state.tryLog, serverResp: state.lastRaw
     };
     var txt = JSON.stringify(info, null, 1);
