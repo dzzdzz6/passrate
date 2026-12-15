@@ -1175,6 +1175,8 @@
 
     /* 逐个学员查详情补时段（异步，不阻塞首屏） */
     function fillTimes(cur, subject){
+      state.timeLog = [];
+      state.timeErr = null;
       var pending = (state.rows || []).filter(function(r){ return !r.manual && !timeTextOf(r); });
       if(!pending.length){ showCacheHint(); return Promise.resolve(); }
       var i = 0;
@@ -1184,18 +1186,24 @@
         var hint = $('dsHint');
         if(hint) hint.textContent = '正在补时段 ' + i + '/' + pending.length + '…';
         var sid = Number(r.id);
-        if(!sid) return next();
+        if(!sid){
+          state.timeLog.push({ id: String(r.id), name: r.name, skip: 'studentId 不是数字' });
+          return next();
+        }
         return api(cur.host, TRAIN_EXAM_PATH, { studentId: sid, subject: subject }, cur.token)
           .then(function(j){
+            var d = j.data || {};
+            var list = d.examList || [];
+            state.timeLog.push({
+              id: sid, name: r.name, code: j.code, msg: j.msg,
+              dataKeys: Object.keys(d), listN: list.length, sample: list[0] || null
+            });
             if(j.code === 200 || j.code === 0){
-              var list = (j.data && j.data.examList) || [];
               var hit = null;
               list.forEach(function(x){
                 if(!hit && String(x.examDate || '').slice(0,10) === r.examDate && x.examSession) hit = x;
               });
-              if(!hit){
-                list.forEach(function(x){ if(!hit && x.examSession) hit = x; });
-              }
+              if(!hit){ list.forEach(function(x){ if(!hit && x.examSession) hit = x; }); }
               if(hit && hit.examSession){
                 r.session = String(hit.examSession);
                 (state.all || []).forEach(function(x){
@@ -1206,7 +1214,11 @@
             }
             return new Promise(function(ok){ setTimeout(ok, 60); }).then(next);
           })
-          .catch(function(){ return next(); });
+          .catch(function(e){
+            state.timeLog.push({ id: sid, name: r.name, error: e.message });
+            if(!state.timeErr){ state.timeErr = e.message; dsToast('补时段失败：' + e.message); }
+            return next();
+          });
       }
       return next().then(function(){ saveCache(); showCacheHint(); });
     }
@@ -1655,6 +1667,8 @@
       tokenHead: String(a.token || '').slice(0, 16),
       subject: state.subject, date: state.date,
       allRows: state.all.length, dayRows: state.rows.length,
+      timeErr: state.timeErr || null,
+      timeLog: (state.timeLog || []).slice(0, 3),
       timeCount: state.timeCount || 0,
       timeSample: state.timeSample || null,
       attempts: state.tryLog, serverResp: state.lastRaw
