@@ -751,6 +751,7 @@
   var LOGIN_PATH     = '/school/staffUserLogin/login';
   var COACH_STU_PATH = '/user/studentManage/coachStudentPageList';
   var APPOINTED_PATH = '/api/user/student/reservation/selectAppointedInfoList';
+  var TRAIN_EXAM_PATH = '/api/todayStudent/studentTrainAndExamV2';
   var PAGE_SIZE = 20;
   var MAX_PAGES = 30;
   var PULL_DEADLINE_MS = 20000;
@@ -1039,7 +1040,7 @@
         }
         if(page < totalPage && list.length > 0){
           page++;
-          return new Promise(function(r){ setTimeout(r, 250); }).then(step);
+          return new Promise(function(r){ setTimeout(r, 120); }).then(step);
         }
         return done(false);
       });
@@ -1172,6 +1173,44 @@
 
     var plan = buildPlan(a, subject);
 
+    /* 逐个学员查详情补时段（异步，不阻塞首屏） */
+    function fillTimes(cur, subject){
+      var pending = (state.rows || []).filter(function(r){ return !r.manual && !timeTextOf(r); });
+      if(!pending.length){ showCacheHint(); return Promise.resolve(); }
+      var i = 0;
+      function next(){
+        if(i >= pending.length || state.cancel) return Promise.resolve();
+        var r = pending[i++];
+        var hint = $('dsHint');
+        if(hint) hint.textContent = '正在补时段 ' + i + '/' + pending.length + '…';
+        var sid = Number(r.id);
+        if(!sid) return next();
+        return api(cur.host, TRAIN_EXAM_PATH, { studentId: sid, subject: subject }, cur.token)
+          .then(function(j){
+            if(j.code === 200 || j.code === 0){
+              var list = (j.data && j.data.examList) || [];
+              var hit = null;
+              list.forEach(function(x){
+                if(!hit && String(x.examDate || '').slice(0,10) === r.examDate && x.examSession) hit = x;
+              });
+              if(!hit){
+                list.forEach(function(x){ if(!hit && x.examSession) hit = x; });
+              }
+              if(hit && hit.examSession){
+                r.session = String(hit.examSession);
+                (state.all || []).forEach(function(x){
+                  if(String(x.id) === String(r.id) && x.examDate === r.examDate) x.session = r.session;
+                });
+                renderGrid();
+              }
+            }
+            return new Promise(function(ok){ setTimeout(ok, 60); }).then(next);
+          })
+          .catch(function(){ return next(); });
+      }
+      return next().then(function(){ saveCache(); showCacheHint(); });
+    }
+
     /* 用「已约考」的数据补考试时段（examSession），按 studentId 对齐 */
     function enrichTime(cur, res){
       if(!res || res.kind !== 'coach' || !res.rows || !res.rows.length) return Promise.resolve(res);
@@ -1203,7 +1242,7 @@
       }).then(function(rows){
         if(rows && rows.length){
           state.tryLog = [{ attempt:'我的学员(已约考+合格+待补考)', rows: rows.length }];
-          return enrichTime(cur, { rows: rows, kind: 'coach', json: null });
+          return { rows: rows, kind: 'coach', json: null };
         }
         // 一个都没有才退回全校兜底
         return tryAll(buildPlan(cur, subject), cur.host, cur.token);
@@ -1248,6 +1287,7 @@
       state.cacheAt = Date.now();
       saveCache();
       applyDate();
+      fillTimes(state.auth || a, subject);   // 后台补时段，不阻塞显示
     }).catch(function(e){
       if(/已停止/.test(e.message)){ dsToast('已停止拉取'); return; }
       dsToast('拉取失败：' + e.message);
