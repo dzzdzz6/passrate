@@ -1193,17 +1193,21 @@
         return api(cur.host, TRAIN_EXAM_PATH, { studentId: sid, subject: subject }, cur.token)
           .then(function(j){
             var d = j.data || {};
-            var list = d.examList || [];
+            var ex1 = d.examList || [];
+            var ex2 = d.studentExamList || [];
+            var pool = ex1.concat(ex2);       // 时段在 studentExamList 里
             state.timeLog.push({
               id: sid, name: r.name, code: j.code, msg: j.msg,
-              dataKeys: Object.keys(d), listN: list.length, sample: list[0] || null
+              dataKeys: Object.keys(d),
+              examN: ex1.length, stExamN: ex2.length,
+              sample: ex2[0] || ex1[0] || null
             });
             if(j.code === 200 || j.code === 0){
               var hit = null;
-              list.forEach(function(x){
+              pool.forEach(function(x){
                 if(!hit && String(x.examDate || '').slice(0,10) === r.examDate && x.examSession) hit = x;
               });
-              if(!hit){ list.forEach(function(x){ if(!hit && x.examSession) hit = x; }); }
+              if(!hit){ pool.forEach(function(x){ if(!hit && x.examSession) hit = x; }); }
               if(hit && hit.examSession){
                 r.session = String(hit.examSession);
                 (state.all || []).forEach(function(x){
