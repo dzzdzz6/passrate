@@ -1177,8 +1177,10 @@
       if(!res || res.kind !== 'coach' || !res.rows || !res.rows.length) return Promise.resolve(res);
       var hint = $('dsHint');
       if(hint) hint.textContent = '正在补考试时段…';
-      return fetchPaged(cur.host, APPOINTED_PATH, buildAppointed(cur, subject, '1'),
-                        cur.token, flattenAppointed, '已约考时段')
+      return fetchPaged(cur.host, APPOINTED_PATH, function(p){
+        return { page: p, limit: PAGE_SIZE, subject: subject, examType: '1',
+                 licenseType: '', schoolId: cur.schoolId, placeId: '', searchData: '' };
+      }, cur.token, flattenAppointed, '已约考时段')
         .catch(function(){ return { rows: [] }; })
         .then(function(r2){
           var rows2 = (r2 && r2.rows) || [];
