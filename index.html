@@ -1467,11 +1467,9 @@
     var m = state.marks[k] || '';
     var isManual = !!r.manual;
     var cls = 'ds-stu' + (isManual ? ' manual' : '') + (m ? ' done-' + m : '');
-    var tm = r.manual ? '' : timeTextOf(r);
     return '<div class="' + cls + '" data-k="' + esc(k) + '">'
          +   (isManual ? '<button type="button" class="rm" data-rm="' + esc(k) + '">×</button>' : '')
          +   '<div class="nm">' + esc(r.name || '—') + '</div>'
-         +   (tm ? '<div class="tm">' + esc(tm) + '</div>' : '')
          +   '<div class="ops">'
          +     '<button type="button" class="op pass' + (m === 'pass' ? ' on' : '') + '" data-m="pass">通过</button>'
          +     '<button type="button" class="op fail' + (m === 'fail' ? ' on' : '') + '" data-m="fail">挂科</button>'
