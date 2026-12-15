@@ -114,6 +114,89 @@
     width:100%; min-height:110px; font-size:13px; background:var(--bg); color:var(--ink);
     border:1px solid var(--line); border-radius:10px; padding:10px; outline:none; resize:vertical;
   }
+  select{
+    width:100%; font-size:16px; color:var(--ink); background:var(--bg);
+    border:1px solid var(--line); border-radius:10px; padding:11px 12px; outline:none;
+  }
+  .ds-state{
+    font-size:14px; padding:10px 12px; background:var(--bg); border:1px solid var(--line);
+    border-radius:10px; margin-bottom:10px; word-break:break-all; color:var(--muted);
+  }
+  .ds-state.ok{ color:var(--good); border-color:var(--good); }
+  .ds-state.bad{ color:var(--bad); border-color:var(--bad); }
+
+  /* 学员卡片：横排 3 列 */
+  .ds-stu-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .ds-stu{
+    border:1px solid var(--line); border-radius:12px; padding:8px 6px 6px;
+    text-align:center; background:var(--bg);
+  }
+  .ds-stu.done-pass{ border-color:var(--good); }
+  .ds-stu.done-fail{ border-color:var(--bad); }
+  .ds-stu.done-cancel{ border-color:#9aa5b1; }
+  .ds-stu .nm{
+    font-size:14px; font-weight:700; margin-bottom:7px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .ds-stu .ops{ display:flex; gap:3px; }
+  .ds-stu .op{
+    flex:1; font-size:11px; padding:5px 0; border-radius:7px; cursor:pointer;
+    border:1px solid var(--line); background:var(--card); color:var(--muted);
+  }
+  .ds-stu .op.pass.on{ background:var(--good); color:#fff; border-color:var(--good); font-weight:700; }
+  .ds-stu .op.fail.on{ background:var(--bad); color:#fff; border-color:var(--bad); font-weight:700; }
+  .ds-stu .op.cancel.on{ background:#6b7280; color:#fff; border-color:#6b7280; font-weight:700; }
+
+  /* 手动添加的学员 */
+  .ds-stu.manual{ position:relative; border-style:dashed; }
+  .ds-stu .rm{
+    position:absolute; top:-6px; right:-6px; width:20px; height:20px; line-height:1;
+    border-radius:50%; border:1px solid var(--bad); background:var(--card); color:var(--bad);
+    font-size:14px; cursor:pointer; padding:0;
+  }
+  .ds-stu.add{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    border-style:dashed; cursor:pointer; min-height:74px; color:var(--muted);
+  }
+  .ds-stu.add .plus{ font-size:22px; line-height:1; }
+  .ds-stu.add .tip{ font-size:11.5px; margin-top:4px; }
+
+  /* 统计条 */
+  .ds-summary{
+    margin-top:14px; padding:12px; border:1px solid var(--line);
+    border-radius:12px; background:var(--bg);
+  }
+  .ds-sum-row{ display:flex; justify-content:space-between; font-size:13.5px; color:var(--muted); }
+  .ds-sum-row b{ color:var(--ink); font-size:15px; }
+  .ds-sum-rate{ margin-top:8px; font-size:14px; color:var(--muted); }
+  .ds-sum-rate b{ font-size:26px; font-weight:800; }
+  .ds-sum-rate.done-good b{ color:var(--good); }
+  .ds-sum-rate.done-bad b{ color:var(--bad); }
+  .ds-empty{ text-align:center; color:var(--muted); padding:16px 0; font-size:14px; }
+
+  .ds-list{ max-height:50vh; overflow:auto; -webkit-overflow-scrolling:touch; margin-top:10px; border:1px solid var(--line); border-radius:10px; }
+  .sheet.tall{ max-height:88vh; overflow:auto; }
+
+  /* 每日明细详情 */
+  .ds-detail{ margin-top:10px; }
+  .ds-detail-h{
+    font-size:13px; color:var(--muted); margin:12px 0 6px;
+    display:flex; justify-content:space-between;
+  }
+  .ds-detail-h b{ color:var(--ink); }
+  .ds-detail-box{ border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .ds-detail-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:9px 12px; font-size:14px; border-bottom:1px solid var(--line);
+  }
+  .ds-detail-row:last-child{ border-bottom:none; }
+  .ds-detail-row .nm{ font-weight:600; }
+  .ds-badge{ display:inline-block; font-size:12px; padding:3px 10px; border-radius:8px; font-weight:600; }
+  .ds-badge.pass{ color:#fff; background:var(--good); }
+  .ds-badge.fail{ color:#fff; background:var(--bad); }
+  .ds-badge.cancel{ color:#fff; background:#6b7280; }
+  .ds-badge.none{ color:var(--muted); border:1px solid var(--line); background:transparent; }
+  .ds-detail-empty{ color:var(--muted); text-align:center; padding:18px 0; font-size:14px; }
 </style>
 </head>
 <body>
@@ -151,6 +234,35 @@
   </div>
 
   <div class="card">
+    <h2 id="dsTitle">得手名单</h2>
+    <div class="ds-state" id="dsState">未登录 · 登录后点一下就能拉当天名单</div>
+
+    <div id="dsNeedLogin">
+      <button class="btn" id="dsOpenLogin">登录得手账号</button>
+      <div class="hint">用自己的得手教练端账号登录，只在本机保存 token。</div>
+    </div>
+
+    <div id="dsPanel" style="display:none">
+      <label>科目</label>
+      <select id="dsSubject">
+        <option value="subject2">科目二</option>
+        <option value="subject3">科目三</option>
+      </select>
+      <label>考试日期</label>
+      <button type="button" class="date-field" id="dsDateField">
+        <span id="dsDateText">今天</span>
+        <span>📅</span>
+      </button>
+      <button class="btn" id="dsPull">拉取当天名单</button>
+      <button class="btn ghost" id="dsRelogin">换账号</button>
+      <div class="hint" id="dsHint">点一次拉取，只列出选中日期考试的学员。</div>
+    </div>
+
+    <div id="dsSummary"></div>
+    <div id="dsGrid" class="ds-stu-grid"></div>
+  </div>
+
+  <div class="card" style="display:none">
     <h2>记录一次考试</h2>
     <label>日期</label>
     <button type="button" class="date-field" id="dateField">
@@ -245,6 +357,85 @@
   </div>
 </div>
 
+<div class="overlay" id="dsLoginOverlay">
+  <div class="sheet">
+    <div class="title">登录得手账号</div>
+    <div class="msg">用得手教练端手机号和密码登录，登录成功后只在本机保存 token。</div>
+    <label>手机号 / 账号</label>
+    <input type="tel" id="dsUser" inputmode="numeric" autocomplete="username" placeholder="得手登录手机号">
+    <label>密码</label>
+    <input type="password" id="dsPass" autocomplete="current-password" placeholder="登录密码">
+    <label>服务器</label>
+    <select id="dsHost">
+      <option value="https://hlt.kaolakaola.cn">正式服</option>
+      <option value="https://hltpre.kaolakaola.cn">预发服</option>
+    </select>
+    <label style="display:flex; align-items:center; gap:8px; margin-top:12px">
+      <input type="checkbox" id="dsRemember" style="width:auto; margin:0" checked>
+      记住账号密码（token 失效时自动重登）
+    </label>
+    <div class="hint">密码只存在本机，用于被得手 App 挤掉后自动恢复登录。</div>
+    <div class="btns" style="margin-top:14px">
+      <button class="btn cancel" id="dsLoginCancel">取消</button>
+      <button class="btn" id="dsLoginOk">登录</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dsCalOverlay">
+  <div class="sheet">
+    <div class="cal-head">
+      <button class="cal-nav" id="dsCalPrev">‹</button>
+      <span class="cal-title" id="dsCalTitle"></span>
+      <button class="cal-nav" id="dsCalNext">›</button>
+    </div>
+    <div class="cal-grid" id="dsCalGrid"></div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn cancel" id="dsCalClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dsAddOverlay">
+  <div class="sheet">
+    <div class="title">手动添加学员</div>
+    <div class="msg" id="dsAddMsg">加到当前日期、当前科目的名单里，参与通过率计算。</div>
+    <label>姓名（必填）</label>
+    <input type="text" id="dsAddName" placeholder="学员姓名">
+    <label>电话（可不填）</label>
+    <input type="tel" id="dsAddPhone" inputmode="numeric" placeholder="手机号">
+    <label>身份证（可不填）</label>
+    <input type="text" id="dsAddCert" placeholder="身份证号">
+    <div class="btns" style="margin-top:14px">
+      <button class="btn cancel" id="dsAddCancel">取消</button>
+      <button class="btn" id="dsAddOk">添加</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dsDetailOverlay">
+  <div class="sheet tall">
+    <div class="title" id="dsDetailTitle">每日明细</div>
+    <div class="msg" id="dsDetailMsg"></div>
+    <div class="ds-detail" id="dsDetailBox"></div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn cancel" id="dsDetailClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dsDiagOverlay">
+  <div class="sheet tall">
+    <div class="title">诊断信息</div>
+    <div class="msg">点「复制」把这段发给开发者</div>
+    <div class="ds-list" id="dsDiagBox"></div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn cancel" id="dsDiagClose">关闭</button>
+      <button class="btn" id="dsDiagCopy">复制</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -263,9 +454,9 @@
   function rateOf(examinees, passed){
     var e=Number(examinees)||0, p=Number(passed)||0;
     if(e<=0) return null;
-    return Math.round((p/e)*1000)/10;
+    return Math.round((p/e)*10000)/100;
   }
-  function fmtRate(r){ return r==null ? '—' : r.toFixed(1)+'%'; }
+  function fmtRate(r){ return r==null ? '—' : r.toFixed(2)+'%'; }
 
   function load(){
     try{
@@ -536,6 +727,935 @@
   resetForm();
   render();
   if(!hasGear()){ show('gearOverlay'); }
+  try{ window.__pr = { render: render, load: load, save: save, rateOf: rateOf }; }catch(e){}
+})();
+/* ==== 得手名单模块（独立作用域） ==== */
+(function(){
+  'use strict';
+
+  var AUTH_KEY = 'deshou_auth_v1';
+  var SUBJ_KEY = 'deshou_subject_v1';
+  var MARK_KEY = 'deshou_marks_v1';
+  var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
+  var LOGIN_PATH     = '/school/staffUserLogin/login';
+  var COACH_STU_PATH = '/user/studentManage/coachStudentPageList';
+  var APPOINTED_PATH = '/api/user/student/reservation/selectAppointedInfoList';
+  var PAGE_SIZE = 20;
+  var MAX_PAGES = 30;
+  var PULL_DEADLINE_MS = 20000;
+  var SUBJECT_CH = { subject2:'科目二', subject3:'科目三' };
+
+  var state = {
+    auth: null, subject: 'subject3', date: '', cacheAt: 0,
+    all: [], rows: [], marks: {},
+    pulling: false, cancel: false,
+    lastRaw: null, tryLog: [], diagText: null
+  };
+
+  function $(id){ return document.getElementById(id); }
+
+  var dsTimer = null;
+  function dsToast(msg){
+    var el = $('toast'); if(!el) return;
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(dsTimer);
+    dsTimer = setTimeout(function(){ el.classList.remove('show'); }, 3600);
+  }
+  function show(id){ var e=$(id); if(e) e.classList.add('show'); }
+  function hide(id){ var e=$(id); if(e) e.classList.remove('show'); }
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"]/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+    });
+  }
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+
+  /* ---- 登录态 ---- */
+  function loadAuth(){
+    try{
+      var raw = localStorage.getItem(AUTH_KEY);
+      if(!raw) return null;
+      var a = JSON.parse(raw);
+      if(!a || !a.token) return null;
+      if(!a.userId) return null;
+      return a;
+    }catch(e){ return null; }
+  }
+  function saveAuth(a){ try{ localStorage.setItem(AUTH_KEY, JSON.stringify(a)); }catch(e){} }
+  function clearAuth(){ try{ localStorage.removeItem(AUTH_KEY); }catch(e){} state.auth=null; state.all=[]; state.rows=[]; }
+
+  /* ---- 凭据（用于被挤下线后自动重登） ---- */
+  var CRED_KEY = 'deshou_cred_v1';
+  function loadCred(){
+    try{
+      var raw = localStorage.getItem(CRED_KEY);
+      if(!raw) return null;
+      var c = JSON.parse(raw);
+      return (c && c.user && c.pass) ? c : null;
+    }catch(e){ return null; }
+  }
+  function saveCred(c){ try{ localStorage.setItem(CRED_KEY, JSON.stringify(c)); }catch(e){} }
+  function clearCred(){ try{ localStorage.removeItem(CRED_KEY); }catch(e){} }
+
+  /* ---- 网络 ---- */
+  function parse(t){
+    var j;
+    try{ j = JSON.parse(t); }
+    catch(e){ throw new Error('服务器返回异常：' + String(t).slice(0,120)); }
+    return j;
+  }
+  function xhrPost(url, bodyStr, token, timeout){
+    return new Promise(function(resolve, reject){
+      var x = new XMLHttpRequest();
+      try{ x.open('POST', url, true); }catch(e){ reject(new Error('地址无效：' + e.message)); return; }
+      x.timeout = timeout || 9000;
+      try{ x.setRequestHeader('Content-Type','application/json'); }catch(e){}
+      if(token){ try{ x.setRequestHeader('token', token); }catch(e){} }
+      x.onload = function(){
+        if(x.status === 0){ reject(new Error('请求被拦截（status 0）')); return; }
+        resolve(x.responseText);
+      };
+      x.onerror = function(){ reject(new Error('网络错误（status ' + x.status + '）')); };
+      x.ontimeout = function(){ reject(new Error('请求超时')); };
+      try{ x.send(bodyStr); }catch(e){ reject(new Error('发送失败：' + e.message)); }
+    });
+  }
+  function api(host, path, body, token){
+    var url = host + path;
+    var bodyStr = JSON.stringify(body || {});
+    var headers = { 'Content-Type':'application/json', 'User-Agent':UA };
+    if(token) headers['token'] = token;
+
+    function viaFetch(){
+      var ctrl=null, timer=null;
+      var opt = { method:'POST', headers:headers, body:bodyStr, cache:'no-store' };
+      if(window.AbortController){
+        ctrl = new AbortController();
+        opt.signal = ctrl.signal;
+        timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 9000);
+      }
+      return fetch(url, opt).then(function(r){
+        if(timer) clearTimeout(timer);
+        return r.text();
+      }, function(err){
+        if(timer) clearTimeout(timer);
+        throw new Error((err && (err.name + ': ' + err.message)) || 'fetch 失败');
+      });
+    }
+
+    return xhrPost(url, bodyStr, token, 9000).catch(function(e1){
+      if(typeof fetch !== 'function') throw new Error('网络请求失败：' + e1.message);
+      return viaFetch().catch(function(e2){
+        throw new Error(e1.message + ' / ' + e2.message);
+      });
+    }).then(parse);
+  }
+  function isExpired(j){
+    return j && (j.code===6001 || j.code===10004 || /过期|令牌/.test(String(j.msg||'')));
+  }
+
+  /* ---- 标记存储 ---- */
+  function markKey(){ return state.date + '|' + state.subject; }
+  function loadMarks(){
+    try{
+      var raw = localStorage.getItem(MARK_KEY);
+      var all = raw ? JSON.parse(raw) : {};
+      return all[markKey()] || {};
+    }catch(e){ return {}; }
+  }
+  function saveMarks(){
+    try{
+      var raw = localStorage.getItem(MARK_KEY);
+      var all = raw ? JSON.parse(raw) : {};
+      all[markKey()] = state.marks;
+      localStorage.setItem(MARK_KEY, JSON.stringify(all));
+    }catch(e){}
+  }
+  function keyOf(r){ return String(r.id || r.cert || r.name || ''); }
+
+  /* ---- 每日明细留存：date -> subject -> [{id,name,mark}] ---- */
+  var DETAIL_KEY = 'deshou_detail_v1';
+
+  function loadDetailAll(){
+    try{
+      var raw = localStorage.getItem(DETAIL_KEY);
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){ return {}; }
+  }
+  function saveDetail(){
+    if(!state.date) return;
+    try{
+      var all = loadDetailAll();
+      if(!all[state.date]) all[state.date] = {};
+      all[state.date][state.subject] = (state.rows || []).map(function(r){
+        var k = keyOf(r);
+        return { id: k, name: r.name || '', cert: r.cert || '', mark: state.marks[k] || '' };
+      });
+      localStorage.setItem(DETAIL_KEY, JSON.stringify(all));
+    }catch(e){}
+  }
+
+  /* ---- 界面 ---- */
+  function renderAuth(){
+    var st = $('dsState'), need = $('dsNeedLogin'), panel = $('dsPanel');
+    if(state.auth){
+      st.className = 'ds-state ok';
+      st.textContent = '已登录：' + (state.auth.name || state.auth.user || '');
+      if(state.auth.school) st.textContent += ' · ' + state.auth.school;
+      if(need) need.style.display = 'none';
+      if(panel) panel.style.display = '';
+    }else{
+      st.className = 'ds-state';
+      st.textContent = '未登录 · 登录后点一下就能拉当天名单';
+      if(need) need.style.display = '';
+      if(panel) panel.style.display = 'none';
+    }
+  }
+
+  function openLogin(){
+    var cred = loadCred();
+    if(state.auth){
+      $('dsUser').value = state.auth.user || '';
+      $('dsHost').value = state.auth.host || 'https://hlt.kaolakaola.cn';
+    }else if(cred){
+      $('dsUser').value = cred.user || '';
+      $('dsHost').value = cred.host || 'https://hlt.kaolakaola.cn';
+    }
+    var rmb = $('dsRemember');
+    if(rmb) rmb.checked = !!cred;
+    $('dsPass').value = cred ? cred.pass : '';
+    show('dsLoginOverlay');
+  }
+
+  function doLogin(){
+    var u = $('dsUser').value.replace(/\s+/g,'');
+    var p = $('dsPass').value;
+    var host = $('dsHost').value;
+    if(!u){ dsToast('请填手机号'); return; }
+    if(!p){ dsToast('请填密码'); return; }
+    var btn = $('dsLoginOk');
+    btn.disabled = true; btn.textContent = '登录中…';
+
+    api(host, LOGIN_PATH, { userName:u, password:p }, null).then(function(j){
+      if(j.code !== 200 && j.code !== 0) throw new Error(j.msg || ('code ' + j.code));
+      var d = j.data || {};
+      var token = d.token || '';
+      if(!token) throw new Error('没有拿到 token');
+      var schoolId = d.schoolId || (d.school && d.school.id) || '';
+      var userId = d.userId || d.id || (d.coachInfo && d.coachInfo.id) || '';
+      var schoolName = (d.school && (d.school.schoolName || d.school.name)) || d.schoolName || '';
+      var auth = {
+        token: token, schoolId: String(schoolId || ''), userId: String(userId || ''),
+        name: d.realName || d.nickName || d.userName || u,
+        school: schoolName, host: host, user: u, at: Date.now()
+      };
+      if(!auth.userId) throw new Error('服务器没返回 userId，无法按账号过滤');
+      state.auth = auth; saveAuth(auth);
+
+      var remember = $('dsRemember');
+      if(remember && remember.checked) saveCred({ user: u, pass: p, host: host });
+      else clearCred();
+
+      hide('dsLoginOverlay');
+      $('dsPass').value = '';
+      renderAuth();
+      dsToast('登录成功' + (auth.name ? '：' + auth.name : ''));
+    }).catch(function(e){
+      dsToast('登录失败：' + e.message);
+    }).then(function(){
+      btn.disabled = false; btn.textContent = '登录';
+    });
+  }
+
+  /* ---- 归一化 ---- */
+  function normCoach(r){
+    return {
+      id: r.studentId || '',
+      name: r.studentName || '',
+      cert: r.certificateCode || '',
+      phone: r.studentMobile || r.phoneNum || '',
+      examDate: String(r.examDate || '').slice(0,10),
+      session: r.examTimes || r.examSession || '',
+      subject: r.subject || '',
+      status: r.status || ''
+    };
+  }
+  function normAppointed(r){
+    return {
+      id: r.studentId || '', name: r.studentName || '', cert: r.certificateCode || '',
+      phone: r.phoneNum || '', examDate: String(r.examDate || '').slice(0,10),
+      session: r.examSession || '', subject: r.subject || '', status: ''
+    };
+  }
+  function listOf(d){ return d.list || []; }
+  function flattenAppointed(d){
+    var groups = d.list || [], rows = [];
+    groups.forEach(function(g){
+      var arr = g && g.reservationExamVOList;
+      if(arr && arr.length) rows = rows.concat(arr);
+    });
+    return rows;
+  }
+
+  /* ---- 分页 ---- */
+  function fetchPaged(host, path, buildBody, token, pick, tag){
+    var out = [], page = 1, totalPage = 1, totalCount = null, lastJson = null;
+    var stopAt = Date.now() + PULL_DEADLINE_MS;
+
+    function done(truncated){ return { rows: out, total: totalCount, json: lastJson, truncated: !!truncated }; }
+    function step(){
+      if(state.cancel) return Promise.reject(new Error('已停止'));
+      if(Date.now() > stopAt) return Promise.resolve(done(true));
+      if(page > MAX_PAGES) return Promise.resolve(done(true));
+
+      var hint = $('dsHint');
+      if(hint && tag) hint.textContent = tag + '：正在取第 ' + page + ' 页…';
+
+      return api(host, path, buildBody(page), token).then(function(j){
+        if(isExpired(j)) throw new Error('登录已过期，请重新登录');
+        if(j.code !== 200 && j.code !== 0) throw new Error((j.msg || ('code ' + j.code)));
+        lastJson = j;
+        var d = j.data || {};
+        var list = pick(d) || [];
+        totalPage = Number(d.totalPage) || 1;
+        if(d.totalCount != null) totalCount = Number(d.totalCount);
+        out = out.concat(list);
+        if(hint && tag){
+          hint.textContent = tag + '：已取 ' + out.length + ' 条（' + page + '/' + Math.min(totalPage, MAX_PAGES) + ' 页）';
+        }
+        if(page < totalPage && list.length > 0){
+          page++;
+          return new Promise(function(r){ setTimeout(r, 250); }).then(step);
+        }
+        return done(false);
+      });
+    }
+    return step();
+  }
+
+  function tryAll(plan, host, token){
+    var i = 0, log = [];
+    function next(){
+      if(state.cancel) return Promise.reject(new Error('已停止'));
+      if(i >= plan.length) return Promise.resolve({ rows:[], kind:null, total:null, json:null, log:log });
+      var at = plan[i++];
+      return fetchPaged(host, at.path, at.build, token, at.pick, at.name).then(function(res){
+        log.push({ attempt: at.name, rows: res.rows.length, total: res.total, truncated: !!res.truncated });
+        if(res.rows.length > 0) return { rows: res.rows, kind: at.kind, total: res.total, json: res.json, log: log };
+        return next();
+      }).catch(function(e){
+        log.push({ attempt: at.name, error: e.message });
+        if(/过期|已停止/.test(e.message)) throw e;
+        return next();
+      });
+    }
+    return next();
+  }
+
+  /* ---- 自动重登（被得手 App 挤下线后使用） ---- */
+  function autoRelogin(cred){
+    return api(cred.host, LOGIN_PATH, { userName: cred.user, password: cred.pass }, null).then(function(j){
+      if(j.code !== 200 && j.code !== 0) throw new Error(j.msg || ('code ' + j.code));
+      var d = j.data || {};
+      var token = d.token || '';
+      if(!token) throw new Error('重登没拿到 token');
+      var old = state.auth || {};
+      var auth = {
+        token: token,
+        schoolId: String(d.schoolId || (d.school && d.school.id) || old.schoolId || ''),
+        userId: String(d.userId || d.id || (d.coachInfo && d.coachInfo.id) || old.userId || ''),
+        name: d.realName || d.nickName || d.userName || cred.user,
+        school: (d.school && (d.school.schoolName || d.school.name)) || d.schoolName || old.school || '',
+        host: cred.host, user: cred.user, at: Date.now()
+      };
+      state.auth = auth; saveAuth(auth); renderAuth();
+      return auth;
+    });
+  }
+
+  /* ---- 我名下学员：多状态合并（含历史） ---- */
+  function coachBody(a, subject, tab, withDate){
+    return function(p){
+      var b = {
+        page: p, limit: PAGE_SIZE, userId: a.userId, schoolId: a.schoolId, subject: subject,
+        searchTab: tab, searchData: '', licenseType: '', searchDateBegin: '', searchDateEnd: ''
+      };
+      if(withDate){ b.searchDateBegin = '2000-01-01'; b.searchDateEnd = '2099-12-31'; }
+      return b;
+    };
+  }
+
+  function pullMine(a, subject, onProgress){
+    var tabs = [
+      { name:'已约考', tab:'appointment', date:false },
+      { name:'合格',   tab:'pass',        date:true  },
+      { name:'待补考', tab:'fail',        date:false }
+    ];
+    var out = [], i = 0;
+    function next(){
+      if(state.cancel) return Promise.reject(new Error('已停止'));
+      if(i >= tabs.length) return Promise.resolve(out);
+      var t = tabs[i++];
+      if(onProgress) onProgress(t.name);
+      return fetchPaged(a.host, COACH_STU_PATH, coachBody(a, subject, t.tab, t.date), a.token, listOf, t.name)
+        .then(function(res){ out = out.concat(res.rows || []); return next(); })
+        .catch(function(e){
+          if(/过期|已停止/.test(e.message)) throw e;
+          return next();
+        });
+    }
+    return next();
+  }
+
+  function buildPlan(a, subject){
+    return [
+      { name:'我的学员(已约考)', path:COACH_STU_PATH, kind:'coach',
+        build: function(p){
+          return { page:p, limit:PAGE_SIZE, userId:a.userId, schoolId:a.schoolId, subject:subject,
+                   searchTab:'appointment', searchData:'', licenseType:'', searchDateBegin:'', searchDateEnd:'' };
+        }, pick:listOf },
+      { name:'我的学员(全部)', path:COACH_STU_PATH, kind:'coach',
+        build: function(p){
+          return { page:p, limit:PAGE_SIZE, userId:a.userId, schoolId:a.schoolId, subject:subject,
+                   searchTab:'', searchData:'', licenseType:'', searchDateBegin:'', searchDateEnd:'' };
+        }, pick:listOf },
+      { name:'全校已约考', path:APPOINTED_PATH, kind:'appointed',
+        build: function(p){
+          return { page:p, limit:PAGE_SIZE, subject:subject, examType:'1',
+                   licenseType:'', schoolId:a.schoolId, placeId:'', searchData:'' };
+        }, pick:flattenAppointed }
+    ];
+  }
+
+  /* ---- 拉取 ---- */
+  function pull(){
+    var a = state.auth;
+    if(!a){ dsToast('请先登录'); openLogin(); return; }
+    if(!a.userId){ dsToast('请重新登录一次'); openLogin(); return; }
+
+    var subject = $('dsSubject').value;
+    state.subject = subject;
+    try{ localStorage.setItem(SUBJ_KEY, subject); }catch(e){}
+
+    var btn = $('dsPull');
+    if(state.pulling){
+      state.cancel = true;
+      btn.textContent = '正在停止…';
+      return;
+    }
+    state.pulling = true; state.cancel = false;
+    btn.disabled = false;
+    btn.textContent = '停止';
+    state.tryLog = [];
+
+    var watchdog = setTimeout(function(){
+      if(state.pulling){
+        state.cancel = true; state.pulling = false;
+        btn.disabled = false; btn.textContent = '拉取当天名单';
+        dsToast('拉取超时已中止，连点标题 5 次可看诊断');
+      }
+    }, 28000);
+
+    var plan = buildPlan(a, subject);
+
+    function attempt(retried){
+      var cur = state.auth || a;
+      return pullMine(cur, subject, function(n){
+        var hint = $('dsHint');
+        if(hint) hint.textContent = '正在拉取「' + n + '」…';
+      }).then(function(rows){
+        if(rows && rows.length){
+          state.tryLog = [{ attempt:'我的学员(已约考+合格+待补考)', rows: rows.length }];
+          return { rows: rows, kind: 'coach', json: null };
+        }
+        // 一个都没有才退回全校兜底
+        return tryAll(buildPlan(cur, subject), cur.host, cur.token);
+      }).catch(function(e){
+        if(/过期/.test(e.message) && !retried){
+          var cred = loadCred();
+          if(cred){
+            dsToast('登录被顶掉了，正在自动重登（得手 App 会掉线）…');
+            return autoRelogin(cred).then(function(){ return attempt(true); });
+          }
+        }
+        throw e;
+      });
+    }
+
+    attempt(false).then(function(res){
+      state.tryLog = res.log;
+      state.lastRaw = res.json;
+
+      var all = res.rows.map(function(r){
+        return res.kind === 'coach' ? normCoach(r) : normAppointed(r);
+      });
+      all = all.filter(function(r){ return !!r.examDate; });
+
+      // 同一学员在不同状态里可能重复，按「学员+考试日期」去重
+      var seen = {};
+      all = all.filter(function(r){
+        var k = String(r.id || r.cert || r.name) + '|' + r.examDate;
+        if(seen[k]) return false;
+        seen[k] = 1;
+        return true;
+      });
+
+      state.all = all;
+      state.cacheAt = Date.now();
+      saveCache();
+      applyDate();
+    }).catch(function(e){
+      if(/已停止/.test(e.message)){ dsToast('已停止拉取'); return; }
+      dsToast('拉取失败：' + e.message);
+      if(/过期/.test(e.message)){ clearAuth(); renderAuth(); }
+    }).then(function(){
+      clearTimeout(watchdog);
+      state.pulling = false; state.cancel = false;
+      btn.disabled = false; btn.textContent = '拉取当天名单';
+    });
+  }
+
+  /* ---- 拉取结果缓存（单 token 下减少请求次数） ---- */
+  var CACHE_KEY = 'deshou_cache_v1';
+  function loadCache(subject){
+    try{
+      var raw = localStorage.getItem(CACHE_KEY);
+      var all = raw ? JSON.parse(raw) : {};
+      var c = all[subject];
+      if(!c || !c.rows || !c.rows.length) return null;
+      return c;
+    }catch(e){ return null; }
+  }
+  function saveCache(){
+    try{
+      var raw = localStorage.getItem(CACHE_KEY);
+      var all = raw ? JSON.parse(raw) : {};
+      all[state.subject] = { at: Date.now(), rows: state.all || [] };
+      localStorage.setItem(CACHE_KEY, JSON.stringify(all));
+    }catch(e){}
+  }
+
+  /* ---- 手动添加的学员（名单里没有的） ---- */
+  var MANUAL_KEY = 'deshou_manual_v1';
+  function loadManualAll(){
+    try{
+      var raw = localStorage.getItem(MANUAL_KEY);
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){ return {}; }
+  }
+  function loadManual(){
+    var all = loadManualAll();
+    return all[markKey()] || [];
+  }
+  function saveManual(list){
+    try{
+      var all = loadManualAll();
+      all[markKey()] = list;
+      localStorage.setItem(MANUAL_KEY, JSON.stringify(all));
+    }catch(e){}
+  }
+
+  /* ---- 日期控件（复刻原日历样式） ---- */
+  var calY = 0, calM = 0;
+
+  function fmtDate(ds){
+    if(!ds) return '选择日期';
+    var y = ds.slice(0,4), m = Number(ds.slice(5,7)), d = Number(ds.slice(8,10));
+    var pre = (ds === todayStr()) ? '今天 · ' : '';
+    return pre + y + '年' + m + '月' + d + '日';
+  }
+  function updateDateUI(){
+    var el = $('dsDateText');
+    if(el) el.textContent = fmtDate(state.date);
+  }
+  function openCal(){
+    var d = state.date || todayStr();
+    calY = Number(d.slice(0,4));
+    calM = Number(d.slice(5,7)) - 1;
+    renderCal();
+    show('dsCalOverlay');
+  }
+  function renderCal(){
+    var t = $('dsCalTitle');
+    if(t) t.textContent = calY + '年' + (calM + 1) + '月';
+
+    var first = new Date(calY, calM, 1);
+    var startDow = first.getDay();
+    var daysInMonth = new Date(calY, calM + 1, 0).getDate();
+    var today = todayStr();
+    var html = '';
+    ['日','一','二','三','四','五','六'].forEach(function(w){
+      html += '<div class="dow">' + w + '</div>';
+    });
+    for(var i=0;i<startDow;i++) html += '<div class="day empty"></div>';
+    for(var d=1; d<=daysInMonth; d++){
+      var ds = calY + '-' + pad(calM+1) + '-' + pad(d);
+      var cls = 'day';
+      if(ds === state.date) cls += ' selected';
+      if(ds === today) cls += ' today';
+      html += '<div class="' + cls + '" data-date="' + ds + '">' + d + '</div>';
+    }
+    var g = $('dsCalGrid');
+    if(g) g.innerHTML = html;
+  }
+
+  /* ---- 按日期落地 ---- */
+  function ensureData(){
+    if(state.all && state.all.length) return true;
+    var c = loadCache(state.subject);
+    if(c){
+      state.all = c.rows;
+      state.cacheAt = c.at;
+      return true;
+    }
+    return false;
+  }
+
+  function applyDate(){
+    var d = state.date;
+    var fromServer = (state.all || []).filter(function(r){ return r.examDate === d; });
+    var manual = loadManual().map(function(m){
+      return { id: m.id, name: m.name, cert: m.cert || '', phone: m.phone || '',
+               examDate: d, session: '', subject: state.subject, manual: true };
+    });
+    state.rows = fromServer.concat(manual);
+    state.marks = loadMarks();
+    renderGrid();
+    renderSummary();
+    saveDetail();
+    showCacheHint();
+  }
+
+  function showCacheHint(){
+    var hint = $('dsHint');
+    if(!hint) return;
+    if(state.cacheAt){
+      var d = new Date(state.cacheAt);
+      hint.textContent = '数据来自本机缓存（' + (d.getMonth()+1) + '-' + pad(d.getDate()) + ' '
+        + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' 拉取），点上面按钮可重新拉取。';
+    }
+  }
+
+  /* ---- 学员网格 ---- */
+  function renderGrid(){
+    var box = $('dsGrid');
+    if(!box) return;
+    var rows = state.rows || [];
+    var h = '';
+
+    if(rows.length === 0 && state.all && state.all.length){
+      h += '<div class="ds-empty" style="grid-column:1/-1">这一天没有学员，可以手动加</div>';
+    }
+
+    rows.forEach(function(r){
+      var k = keyOf(r);
+      var m = state.marks[k] || '';
+      var isManual = !!r.manual;
+      var cls = 'ds-stu' + (isManual ? ' manual' : '') + (m ? ' done-' + m : '');
+      h += '<div class="' + cls + '" data-k="' + esc(k) + '">'
+         +   (isManual ? '<button type="button" class="rm" data-rm="' + esc(k) + '">×</button>' : '')
+         +   '<div class="nm">' + esc(r.name || '—') + '</div>'
+         +   '<div class="ops">'
+         +     '<button type="button" class="op pass' + (m === 'pass' ? ' on' : '') + '" data-m="pass">通过</button>'
+         +     '<button type="button" class="op fail' + (m === 'fail' ? ' on' : '') + '" data-m="fail">挂科</button>'
+         +     '<button type="button" class="op cancel' + (m === 'cancel' ? ' on' : '') + '" data-m="cancel">取消</button>'
+         +   '</div>'
+         + '</div>';
+    });
+
+    h += '<div class="ds-stu add" id="dsAddCell">'
+       +   '<div class="plus">＋</div>'
+       +   '<div class="tip">添加</div>'
+       + '</div>';
+
+    box.innerHTML = h;
+  }
+
+  /* ---- 统计 ---- */
+  function counts(){
+    var pass = 0, fail = 0, cancel = 0;
+    (state.rows || []).forEach(function(r){
+      var m = state.marks[keyOf(r)];
+      if(m === 'pass') pass++;
+      else if(m === 'fail') fail++;
+      else if(m === 'cancel') cancel++;
+    });
+    return { pass: pass, fail: fail, cancel: cancel, total: (state.rows || []).length };
+  }
+
+  function renderSummary(){
+    var box = $('dsSummary');
+    if(!box) return;
+    if(!state.rows || state.rows.length === 0){ box.innerHTML = ''; return; }
+
+    var c = counts();
+    var done = c.pass + c.fail;
+    var rate = done > 0 ? Math.round(c.pass / done *10000)/100 : null;
+    var tone = rate == null ? '' : (rate >= 65 ? 'done-good' : 'done-bad');
+
+    box.innerHTML =
+        '<div class="ds-summary">'
+      +   '<div class="ds-sum-row">'
+      +     '<span>当日 <b>' + c.total + '</b> 人</span>'
+      +     '<span class="tone-good">通过 <b>' + c.pass + '</b></span>'
+      +     '<span class="tone-bad">挂科 <b>' + c.fail + '</b></span>'
+      +     '<span>取消 <b>' + c.cancel + '</b></span>'
+      +   '</div>'
+      +   '<div class="ds-sum-rate ' + tone + '">'
+      +     '通过率 <b>' + (rate == null ? '—' : rate.toFixed(2) + '%') + '</b>'
+      +     '<span style="font-size:12px;margin-left:6px">取消不计入</span>'
+      +   '</div>'
+      + '</div>';
+
+    syncEntries(c);
+  }
+
+  /* ---- 同步到「本月汇总 / 工资 / 明细」 ---- */
+  function syncEntries(c){
+    if(!window.__pr) return;
+    c = c || counts();
+    var date = state.date;
+    var total = c.pass + c.fail;
+    var data;
+    try{ data = window.__pr.load(); }catch(e){ return; }
+    if(!data || !data.entries) return;
+
+    var idx = -1;
+    for(var i=0;i<data.entries.length;i++){ if(data.entries[i].date === date){ idx = i; break; } }
+
+    if(total === 0){
+      if(idx >= 0) data.entries.splice(idx, 1);
+    }else{
+      var rec = { date: date, examinees: total, passed: c.pass };
+      if(idx >= 0) data.entries[idx] = rec;
+      else data.entries.push(rec);
+    }
+    try{ window.__pr.save(data); window.__pr.render(); }catch(e){}
+  }
+
+  /* ---- 每日明细详情 ---- */
+  function openDetail(date){
+    var all = loadDetailAll();
+    var day = all[date] || {};
+    var subjects = Object.keys(day).filter(function(s){ return (day[s] || []).length; });
+
+    $('dsDetailTitle').textContent = fmtDate(date);
+
+    if(subjects.length === 0){
+      $('dsDetailMsg').textContent = '';
+      $('dsDetailBox').innerHTML = '<div class="ds-detail-empty">这一天还没有记录</div>';
+      show('dsDetailOverlay');
+      return;
+    }
+
+    var html = '';
+    var tPass = 0, tFail = 0, tCancel = 0, tAll = 0;
+
+    subjects.forEach(function(sub){
+      var list = day[sub] || [];
+      var p = 0, f = 0, c = 0;
+      list.forEach(function(x){
+        if(x.mark === 'pass') p++;
+        else if(x.mark === 'fail') f++;
+        else if(x.mark === 'cancel') c++;
+      });
+      tPass += p; tFail += f; tCancel += c; tAll += list.length;
+
+      var done = p + f;
+      var rate = done > 0 ? Math.round(p / done *10000)/100 : null;
+
+      html += '<div class="ds-detail-h">'
+           +   '<span><b>' + esc(SUBJECT_CH[sub] || sub) + '</b></span>'
+           +   '<span>通过 <b>' + p + '</b> · 挂科 <b>' + f + '</b> · 取消 <b>' + c + '</b>'
+           +   (rate != null ? (' · ' + rate.toFixed(2) + '%') : '') + '</span>'
+           + '</div>';
+      html += '<div class="ds-detail-box">';
+      list.forEach(function(x){
+        var m = x.mark || 'none';
+        var label = m === 'pass' ? '通过' : (m === 'fail' ? '挂科' : (m === 'cancel' ? '取消' : '未评'));
+        html += '<div class="ds-detail-row">'
+             +   '<span class="nm">' + esc(x.name || '—') + '</span>'
+             +   '<span class="ds-badge ' + m + '">' + label + '</span>'
+             + '</div>';
+      });
+      html += '</div>';
+    });
+
+    var doneAll = tPass + tFail;
+    var rateAll = doneAll > 0 ? Math.round(tPass / doneAll *10000)/100 : null;
+    $('dsDetailMsg').textContent = '共 ' + tAll + ' 人 · 通过 ' + tPass + ' · 挂科 ' + tFail
+      + ' · 取消 ' + tCancel + (rateAll != null ? (' · 通过率 ' + rateAll.toFixed(2) + '%') : '');
+    $('dsDetailBox').innerHTML = html;
+    show('dsDetailOverlay');
+  }
+
+  /* ---- 手动添加 ---- */
+  function openAdd(){
+    $('dsAddName').value = '';
+    $('dsAddPhone').value = '';
+    $('dsAddCert').value = '';
+    $('dsAddMsg').textContent = '加到 ' + fmtDate(state.date) + ' · '
+      + (SUBJECT_CH[state.subject] || '') + ' 的名单里，参与通过率计算。';
+    show('dsAddOverlay');
+  }
+  function doAdd(){
+    var name = ($('dsAddName').value || '').replace(/\s+/g, '');
+    var phone = ($('dsAddPhone').value || '').replace(/\s+/g, '');
+    var cert = ($('dsAddCert').value || '').replace(/\s+/g, '');
+    if(!name){ dsToast('请填姓名'); return; }
+    var list = loadManual();
+    list.push({ id: 'm' + Date.now() + Math.floor(Math.random()*1000), name: name, phone: phone, cert: cert });
+    saveManual(list);
+    hide('dsAddOverlay');
+    applyDate();
+    dsToast('已添加：' + name);
+  }
+  function removeManual(k){
+    var list = loadManual().filter(function(m){ return m.id !== k; });
+    saveManual(list);
+    if(state.marks[k]){ delete state.marks[k]; saveMarks(); }
+    applyDate();
+    dsToast('已移除');
+  }
+
+  /* ---- 诊断 ---- */
+  var tapCount = 0, tapTimer = null;
+  function showDiag(){
+    var a = state.auth || {};
+    var info = {
+      host: a.host, userId: a.userId, schoolId: a.schoolId, user: a.user,
+      tokenHead: String(a.token || '').slice(0, 16),
+      subject: state.subject, date: state.date,
+      allRows: state.all.length, dayRows: state.rows.length,
+      attempts: state.tryLog, serverResp: state.lastRaw
+    };
+    var txt = JSON.stringify(info, null, 1);
+    if(txt.length > 3500) txt = txt.slice(0, 3500) + '\n…(截断)';
+    state.diagText = txt;
+    $('dsDiagBox').innerHTML = '<pre style="white-space:pre-wrap;word-break:break-all;font-size:11.5px;text-align:left;padding:10px;margin:0">' + esc(txt) + '</pre>';
+    show('dsDiagOverlay');
+  }
+
+  /* ---- 事件 ---- */
+  $('dsOpenLogin').addEventListener('click', openLogin);
+  $('dsRelogin').addEventListener('click', openLogin);
+  $('dsLoginCancel').addEventListener('click', function(){ hide('dsLoginOverlay'); });
+  $('dsLoginOk').addEventListener('click', doLogin);
+  $('dsPass').addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); doLogin(); } });
+  $('dsLoginOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsLoginOverlay'); });
+
+  $('dsTitle').addEventListener('click', function(){
+    tapCount++;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(function(){ tapCount = 0; }, 1200);
+    if(tapCount >= 5){ tapCount = 0; showDiag(); }
+  });
+
+  $('dsPull').addEventListener('click', pull);
+
+  $('dsSubject').addEventListener('change', function(){
+    state.subject = this.value;
+    try{ localStorage.setItem(SUBJ_KEY, this.value); }catch(e){}
+    state.all = []; state.cacheAt = 0;
+    if(ensureData()) applyDate(); else { renderGrid(); renderSummary(); }
+  });
+
+  $('dsDateField').addEventListener('click', openCal);
+  $('dsCalPrev').addEventListener('click', function(){ calM--; if(calM<0){ calM=11; calY--; } renderCal(); });
+  $('dsCalNext').addEventListener('click', function(){ calM++; if(calM>11){ calM=0; calY++; } renderCal(); });
+  $('dsCalClose').addEventListener('click', function(){ hide('dsCalOverlay'); });
+  $('dsCalOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsCalOverlay'); });
+  $('dsCalGrid').addEventListener('click', function(ev){
+    var cell = ev.target.closest ? ev.target.closest('.day') : null;
+    if(!cell || cell.classList.contains('empty')) return;
+    var d = cell.getAttribute('data-date');
+    if(!d) return;
+    state.date = d;
+    updateDateUI();
+    hide('dsCalOverlay');
+    if(ensureData()) applyDate();
+    else { state.rows = []; renderGrid(); renderSummary(); }
+  });
+
+  $('dsGrid').addEventListener('click', function(ev){
+    // 删除手动添加的学员
+    var rm = ev.target.closest ? ev.target.closest('.rm') : null;
+    if(rm){
+      removeManual(rm.getAttribute('data-rm'));
+      return;
+    }
+    // 末尾「＋添加」
+    if(ev.target.closest && ev.target.closest('#dsAddCell')){
+      openAdd();
+      return;
+    }
+    // 三选标记
+    var btn = ev.target.closest ? ev.target.closest('.op') : null;
+    if(!btn) return;
+    var cell = btn.closest ? btn.closest('.ds-stu') : null;
+    if(!cell) return;
+    var k = cell.getAttribute('data-k');
+    var m = btn.getAttribute('data-m');
+    if(!k) return;
+    if(state.marks[k] === m) delete state.marks[k];
+    else state.marks[k] = m;
+    saveMarks();
+    renderGrid();
+    renderSummary();
+    saveDetail();
+  });
+
+  $('dsAddCancel').addEventListener('click', function(){ hide('dsAddOverlay'); });
+  $('dsAddOk').addEventListener('click', doAdd);
+  $('dsAddOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsAddOverlay'); });
+
+  $('dsDetailClose').addEventListener('click', function(){ hide('dsDetailOverlay'); });
+  $('dsDetailOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsDetailOverlay'); });
+
+  /* 点「本月每日明细」里的某一天 → 看当天每人结果（删除按钮除外） */
+  $('monthDetail').addEventListener('click', function(ev){
+    if(ev.target.closest && ev.target.closest('.del')) return;
+    var card = ev.target.closest ? ev.target.closest('.day-card') : null;
+    if(!card) return;
+    var del = card.querySelector('.del');
+    var date = del ? del.getAttribute('data-date') : null;
+    if(date) openDetail(date);
+  });
+
+  $('dsDiagClose').addEventListener('click', function(){ hide('dsDiagOverlay'); });
+  $('dsDiagOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsDiagOverlay'); });
+  $('dsDiagCopy').addEventListener('click', function(){
+    var txt = state.diagText || '';
+    if(!txt){ dsToast('没有内容'); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ dsToast('已复制'); }, function(){ dsToast('复制失败'); });
+      return;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    var ok=false; try{ ok = document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+    dsToast(ok ? '已复制' : '复制失败');
+  });
+
+  /* ---- 启动 ---- */
+  state.date = todayStr();
+  updateDateUI();
+
+  var sv = null;
+  try{ sv = localStorage.getItem(SUBJ_KEY); }catch(e){}
+  if(sv && SUBJECT_CH[sv]) state.subject = sv;
+  var subjEl = $('dsSubject');
+  if(subjEl) subjEl.value = state.subject;
+
+  state.marks = loadMarks();
+  state.auth = loadAuth();
+  renderAuth();
+  if(ensureData()) applyDate();
+  else if(loadManual().length) applyDate();   // 没拉过名单，但有手动添加的
+  else { renderGrid(); renderSummary(); }
 })();
 </script>
 </body>
