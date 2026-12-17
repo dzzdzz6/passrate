@@ -760,7 +760,7 @@
   var state = {
     auth: null, subject: 'subject3', date: '', cacheAt: 0,
     all: [], rows: [], marks: {},
-    pulling: false, cancel: false,
+    pulling: false, cancel: false, sessions: {},
     lastRaw: null, tryLog: [], diagText: null
   };
 
@@ -1209,9 +1209,12 @@
               });
               if(!hit){ pool.forEach(function(x){ if(!hit && x.examSession) hit = x; }); }
               if(hit && hit.examSession){
-                r.session = String(hit.examSession);
+                var sv = String(hit.examSession);
+                r.session = sv;
+                state.sessions[sessKey(r)] = sv;
+                saveSessions();
                 (state.all || []).forEach(function(x){
-                  if(String(x.id) === String(r.id) && x.examDate === r.examDate) x.session = r.session;
+                  if(String(x.id) === String(r.id) && x.examDate === r.examDate) x.session = sv;
                 });
                 renderGrid();
               }
@@ -1449,10 +1452,27 @@
     if(m) return Number(m[1]);
     return null;
   }
-  function timeTextOf(r){
-    if(hourOf(r.session) != null) return r.session;   // 优先时段字段
-    if(hourOf(r.times) != null) return r.times;       // 其次考试次数（若是时间格式）
+  /* 时段独立持久化：studentId|examDate|subject → 12:00-16:00 */
+  var SESS_KEY = 'deshou_sessions_v1';
+  function loadSessions(){
+    try{ var raw = localStorage.getItem(SESS_KEY); return raw ? JSON.parse(raw) : {}; }catch(e){ return {}; }
+  }
+  function saveSessions(){
+    try{ localStorage.setItem(SESS_KEY, JSON.stringify(state.sessions || {})); }catch(e){}
+  }
+  function sessKey(r){ return String(r.id || '') + '|' + String(r.examDate || '') + '|' + state.subject; }
+  function sessionOf(r){
+    if(r.session && hourOf(r.session) != null) return r.session;
+    if(r.manual) return '';
+    var k = sessKey(r);
+    if(state.sessions && state.sessions[k]) return state.sessions[k];
     return r.session || '';
+  }
+  function timeTextOf(r){
+    var sv = sessionOf(r);
+    if(hourOf(sv) != null) return sv;
+    if(hourOf(r.times) != null) return r.times;
+    return sv;
   }
   function slotOf(r){
     var hh = hourOf(timeTextOf(r));
@@ -1796,6 +1816,7 @@
   if(subjEl) subjEl.value = state.subject;
 
   state.marks = loadMarks();
+  state.sessions = loadSessions();
   state.auth = loadAuth();
   renderAuth();
   if(ensureData()) applyDate();
