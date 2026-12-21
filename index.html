@@ -231,7 +231,17 @@
     margin-top:7px; padding-top:7px; border-top:1px dashed var(--line);
   }
   .dcum .up{ color:var(--good); font-weight:700; }
-  .dcum .down{ color:var(--bad); font-weight:700; }</style>
+  .dcum .down{ color:var(--bad); font-weight:700; }
+
+  /* 每日明细折叠头 */
+  .toggle-h{
+    display:flex; justify-content:space-between; align-items:center;
+    cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent;
+  }
+  .toggle-h:active{ opacity:.7; }
+  .toggle-h .tg-right{ display:flex; align-items:center; gap:6px; font-weight:400; }
+  .toggle-h #detailCount{ font-size:12.5px; color:var(--muted); }
+  .toggle-h .arrow{ font-size:14px; color:var(--muted); }</style>
 </head>
 <body>
 <div class="wrap">
@@ -312,7 +322,7 @@
   </div>
 
   <div class="card">
-    <h2>本月每日明细</h2>
+    <h2 class="toggle-h"><span>本月每日明细</span><span class="tg-right"><span id="detailCount"></span></span></h2>
     <div id="monthCum" class="cum-bar"></div>
     <div id="monthDetail"></div>
   </div>
@@ -628,23 +638,35 @@
       }else{ cumEl.innerHTML = ''; }
     }
 
+    var dcEl = $('detailCount');
+    if(dcEl) dcEl.textContent = s.monthRows.length ? (s.monthRows.length + ' 天') : '';
+
     var md = $('monthDetail');
     if(s.monthRows.length===0){
       md.innerHTML = '<div class="empty">本月还没有记录</div>';
     }else{
       var h = '';
-      s.monthRows.forEach(function(r){
+      var SHOW_DAYS = 5;
+      function dayCard(r){
         var tone = (r.rate!=null && r.rate>=65) ? 'tone-good' : 'tone-bad';
         var pct = (r.rate!=null) ? Math.min(100, r.rate) : 0;
         var dcls = r.cumDelta==null ? '' : (r.cumDelta>0 ? 'up' : (r.cumDelta<0 ? 'down' : ''));
         var dtxt = r.cumDelta==null ? '' : ((r.cumDelta>0?'↑':(r.cumDelta<0?'↓':'—')) + Math.abs(r.cumDelta).toFixed(2) + '%');
-        h += '<div class="day-card">'
+        return '<div class="day-card">'
            + '<div class="drow"><span class="d">'+esc(r.date.slice(5))+'</span><span class="rate '+tone+'">'+fmtRate(r.rate)+'</span></div>'
            + '<div class="bar"><div class="fill '+tone+'" style="width:'+pct+'%"></div></div>'
            + '<div class="dinfo"><span>考试 '+r.ex+' 人 · 通过 '+r.ps+' 人</span><button class="del" data-date="'+esc(r.date)+'">删除</button></div>'
            + (r.cumRate!=null ? '<div class="dcum"><span>累计 '+fmtRate(r.cumRate)+'</span><span class="'+dcls+'">'+dtxt+'</span></div>' : '')
            + '</div>';
-      });
+      }
+      s.monthRows.slice(0, SHOW_DAYS).forEach(function(r){ h += dayCard(r); });
+      var restRows = s.monthRows.slice(SHOW_DAYS);
+      if(restRows.length){
+        h += '<div id="monthRest" style="display:none">';
+        restRows.forEach(function(r){ h += dayCard(r); });
+        h += '</div>';
+        h += '<button type="button" class="btn ghost" id="moreDaysBtn" data-n="'+restRows.length+'">展开剩余 '+restRows.length+' 天 ▾</button>';
+      }
       md.innerHTML = h;
     }
 
@@ -1836,6 +1858,22 @@
 
   /* 点「本月每日明细」里的某一天 → 看当天每人结果（删除按钮除外） */
   $('monthDetail').addEventListener('click', function(ev){
+    // 展开 / 收起剩余天数
+    var more = ev.target.closest ? ev.target.closest('#moreDaysBtn') : null;
+    if(more){
+      var rest = $('monthRest');
+      if(!rest) return;
+      var n = Number(more.getAttribute('data-n')) || 0;
+      if(rest.style.display === 'none'){
+        rest.style.display = '';
+        more.textContent = '收起 ▴';
+      }else{
+        rest.style.display = 'none';
+        more.textContent = '展开剩余 ' + n + ' 天 ▾';
+        if(more.scrollIntoView) more.scrollIntoView({ behavior:'smooth', block:'center' });
+      }
+      return;
+    }
     if(ev.target.closest && ev.target.closest('.del')) return;
     var card = ev.target.closest ? ev.target.closest('.day-card') : null;
     if(!card) return;
