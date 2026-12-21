@@ -208,7 +208,30 @@
   .ds-badge.cancel{ color:#fff; background:#6b7280; }
   .ds-badge.none{ color:var(--muted); border:1px solid var(--line); background:transparent; }
   .ds-detail-empty{ color:var(--muted); text-align:center; padding:18px 0; font-size:14px; }
-</style>
+
+  /* 本月累计通过率条 */
+  .cum-bar{ margin-bottom:10px; }
+  .cum-inner{
+    display:flex; align-items:baseline; gap:10px;
+    padding:10px 12px; background:var(--bg);
+    border:1px solid var(--line); border-radius:12px;
+  }
+  .cum-k{ font-size:13px; color:var(--muted); }
+  .cum-v{ font-size:22px; font-weight:800; }
+  .cum-v.good{ color:var(--good); }
+  .cum-v.bad{ color:var(--bad); }
+  .cum-d{ font-size:13.5px; font-weight:700; }
+  .cum-d.up{ color:var(--good); }
+  .cum-d.down{ color:var(--bad); }
+
+  /* 每日明细里的累计行 */
+  .dcum{
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-size:12px; color:var(--muted);
+    margin-top:7px; padding-top:7px; border-top:1px dashed var(--line);
+  }
+  .dcum .up{ color:var(--good); font-weight:700; }
+  .dcum .down{ color:var(--bad); font-weight:700; }</style>
 </head>
 <body>
 <div class="wrap">
@@ -290,6 +313,7 @@
 
   <div class="card">
     <h2>本月每日明细</h2>
+    <div id="monthCum" class="cum-bar"></div>
     <div id="monthDetail"></div>
   </div>
 
@@ -518,9 +542,22 @@
     monthEntries.forEach(function(e){ mE += Number(e.examinees)||0; mP += Number(e.passed)||0; });
 
     var sorted = monthEntries.slice().sort(function(a,b){ return a.date<b.date?1:-1; });
-    var monthRows = sorted.map(function(e){
+
+    // 按日期升序算累计通过率
+    var asc = monthEntries.slice().sort(function(a,b){ return a.date<b.date?-1:1; });
+    var cumE=0, cumP=0, cumMap={};
+    asc.forEach(function(e){
+      cumE += Number(e.examinees)||0;
+      cumP += Number(e.passed)||0;
+      cumMap[e.date] = { rate: rateOf(cumE,cumP) };
+    });
+
+    var monthRows = sorted.map(function(e, i){
       var ex=Number(e.examinees)||0, ps=Number(e.passed)||0;
-      return { date:e.date, ex:ex, ps:ps, rate:rateOf(ex,ps) };
+      var cur = cumMap[e.date] || {};
+      var prev = (i+1 < sorted.length) ? cumMap[sorted[i+1].date] : null;
+      var delta = (prev && cur.rate!=null && prev.rate!=null) ? Math.round((cur.rate-prev.rate)*100)/100 : null;
+      return { date:e.date, ex:ex, ps:ps, rate:rateOf(ex,ps), cumRate: cur.rate, cumDelta: delta };
     });
 
     var byMonth={};
@@ -575,6 +612,22 @@
     $('recruit4').checked = sal.recruit4;
     $('gearInfoVal').textContent = (gear === 'auto') ? '自动挡（×80）' : '手动挡（×100）';
 
+    // 本月累计通过率（顶部条）
+    var cumEl = $('monthCum');
+    if(cumEl){
+      if(s.monthRows.length){
+        var top = s.monthRows[0];
+        var dl = top.cumDelta;
+        var dc = dl==null ? '' : (dl>0 ? 'up' : (dl<0 ? 'down' : ''));
+        var dt = dl==null ? '' : ((dl>0?'↑':(dl<0?'↓':'—')) + Math.abs(dl).toFixed(2) + '%');
+        cumEl.innerHTML = '<div class="cum-inner">'
+          + '<span class="cum-k">本月累计通过率</span>'
+          + '<span class="cum-v '+(s.month.rate!=null && s.month.rate>=65 ? 'good':'bad')+'">'+fmtRate(s.month.rate)+'</span>'
+          + (dl!=null ? '<span class="cum-d '+dc+'">'+dt+'</span>' : '')
+          + '</div>';
+      }else{ cumEl.innerHTML = ''; }
+    }
+
     var md = $('monthDetail');
     if(s.monthRows.length===0){
       md.innerHTML = '<div class="empty">本月还没有记录</div>';
@@ -583,10 +636,13 @@
       s.monthRows.forEach(function(r){
         var tone = (r.rate!=null && r.rate>=65) ? 'tone-good' : 'tone-bad';
         var pct = (r.rate!=null) ? Math.min(100, r.rate) : 0;
+        var dcls = r.cumDelta==null ? '' : (r.cumDelta>0 ? 'up' : (r.cumDelta<0 ? 'down' : ''));
+        var dtxt = r.cumDelta==null ? '' : ((r.cumDelta>0?'↑':(r.cumDelta<0?'↓':'—')) + Math.abs(r.cumDelta).toFixed(2) + '%');
         h += '<div class="day-card">'
            + '<div class="drow"><span class="d">'+esc(r.date.slice(5))+'</span><span class="rate '+tone+'">'+fmtRate(r.rate)+'</span></div>'
            + '<div class="bar"><div class="fill '+tone+'" style="width:'+pct+'%"></div></div>'
            + '<div class="dinfo"><span>考试 '+r.ex+' 人 · 通过 '+r.ps+' 人</span><button class="del" data-date="'+esc(r.date)+'">删除</button></div>'
+           + (r.cumRate!=null ? '<div class="dcum"><span>累计 '+fmtRate(r.cumRate)+'</span><span class="'+dcls+'">'+dtxt+'</span></div>' : '')
            + '</div>';
       });
       md.innerHTML = h;
