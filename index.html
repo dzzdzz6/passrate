@@ -241,7 +241,16 @@
   .toggle-h:active{ opacity:.7; }
   .toggle-h .tg-right{ display:flex; align-items:center; gap:6px; font-weight:400; }
   .toggle-h #detailCount{ font-size:12.5px; color:var(--muted); }
-  .toggle-h .arrow{ font-size:14px; color:var(--muted); }</style>
+  .toggle-h .arrow{ font-size:14px; color:var(--muted); }
+
+  /* 检查更新入口 */
+  .upd-entry{ text-align:center; margin-top:14px; }
+  .upd-entry a{ font-size:12.5px; color:var(--muted); text-decoration:none; border-bottom:1px dashed var(--line); padding-bottom:1px; }
+  .upd-link{
+    font-size:12.5px; color:var(--accent); word-break:break-all;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    padding:10px; margin-top:10px; line-height:1.5;
+  }</style>
 </head>
 <body>
 <div class="wrap">
@@ -304,6 +313,8 @@
 
     <div id="dsSummary"></div>
     <div id="dsGrid"></div>
+
+    <div class="upd-entry"><a href="javascript:;" id="dsCheckUpd">检查更新 · v29</a></div>
   </div>
 
   <div class="card" style="display:none">
@@ -402,6 +413,18 @@
   </div>
 </div>
 
+<div class="overlay" id="dsUpdateOverlay">
+  <div class="sheet">
+    <div class="title" id="updTitle">发现新版本</div>
+    <div class="msg" id="updMsg"></div>
+    <div class="upd-link" id="updLink"></div>
+    <div class="btns" style="margin-top:14px">
+      <button class="btn cancel" id="updClose">关闭</button>
+      <button class="btn" id="updCopy">复制链接</button>
+    </div>
+    <button class="btn ghost" id="updOpen">用浏览器打开</button>
+  </div>
+</div>
 <div class="overlay" id="dsLoginOverlay">
   <div class="sheet">
     <div class="title">登录得手账号</div>
@@ -825,6 +848,8 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
+  var APP_VER = '29';
+  var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
   var COACH_STU_PATH = '/user/studentManage/coachStudentPageList';
@@ -1646,8 +1671,6 @@
       +     '<span style="font-size:12px;margin-left:6px">取消不计入</span>'
       +   '</div>'
       + '</div>';
-
-    syncEntries(c);
   }
 
   /* ---- 同步到「本月汇总 / 工资 / 明细」 ---- */
@@ -1758,6 +1781,27 @@
     dsToast('已移除');
   }
 
+  /* ---- 在线更新 ---- */
+  function checkUpdate(){
+    dsToast('正在检查更新…');
+    var url = VER_URL + '?t=' + Date.now();
+    fetch(url, { cache:'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var nv = Number(j.version) || 0;
+        if(nv > Number(APP_VER)){
+          state.updUrl = j.url || 'https://dzzdzz6.github.io/passrate/passrate-latest.apk';
+          $('updTitle').textContent = '发现新版本 v' + nv;
+          $('updMsg').textContent = j.notes || ('当前 v' + APP_VER + ' → 最新 v' + nv);
+          $('updLink').textContent = state.updUrl;
+          show('dsUpdateOverlay');
+        }else{
+          dsToast('已是最新版本 v' + APP_VER);
+        }
+      })
+      .catch(function(e){ dsToast('检查失败：' + e.message); });
+  }
+
   /* ---- 诊断 ---- */
   var tapCount = 0, tapTimer = null;
   function showDiag(){
@@ -1793,6 +1837,30 @@
     clearTimeout(tapTimer);
     tapTimer = setTimeout(function(){ tapCount = 0; }, 1200);
     if(tapCount >= 5){ tapCount = 0; showDiag(); }
+  });
+
+  $('dsCheckUpd').addEventListener('click', checkUpdate);
+  $('updClose').addEventListener('click', function(){ hide('dsUpdateOverlay'); });
+  $('dsUpdateOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsUpdateOverlay'); });
+  $('updCopy').addEventListener('click', function(){
+    var u = state.updUrl || '';
+    if(!u){ dsToast('没有链接'); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(u).then(function(){ dsToast('链接已复制，去浏览器粘贴'); }, function(){ dsToast('复制失败，请长按链接复制'); });
+      return;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = u; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    var ok=false; try{ ok = document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+    dsToast(ok ? '链接已复制，去浏览器粘贴' : '复制失败，请长按链接复制');
+  });
+  $('updOpen').addEventListener('click', function(){
+    var u = state.updUrl || '';
+    if(!u) return;
+    try{ location.href = u; }catch(e){}
+    setTimeout(function(){ dsToast('若没反应，请复制链接到浏览器打开'); }, 800);
   });
 
   $('dsPull').addEventListener('click', pull);
@@ -1847,6 +1915,7 @@
     renderGrid();
     renderSummary();
     saveDetail();
+    syncEntries();   // 只有主动点标记才写回汇总
   });
 
   $('dsAddCancel').addEventListener('click', function(){ hide('dsAddOverlay'); });
