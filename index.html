@@ -433,7 +433,7 @@
       <button class="btn cancel" id="updClose">关闭</button>
       <button class="btn" id="updCopy">复制链接</button>
     </div>
-    <button class="btn ghost" id="updOpen">用浏览器打开</button>
+    <button class="btn ghost" id="updOpen">立即下载并安装</button>
   </div>
 </div>
 <div class="overlay" id="dsLoginOverlay">
@@ -859,7 +859,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '30';
+  var APP_VER = '31';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1871,8 +1871,9 @@
   $('updOpen').addEventListener('click', function(){
     var u = state.updUrl || '';
     if(!u) return;
+    dsToast('开始下载，完成后点通知栏安装');
     try{ location.href = u; }catch(e){}
-    setTimeout(function(){ dsToast('若没反应，请复制链接到浏览器打开'); }, 800);
+    setTimeout(function(){ dsToast('若没反应，点「复制链接」到浏览器打开'); }, 1500);
   });
 
   $('dsPull').addEventListener('click', pull);
