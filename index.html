@@ -250,12 +250,24 @@
     font-size:12.5px; color:var(--accent); word-break:break-all;
     background:var(--bg); border:1px solid var(--line); border-radius:10px;
     padding:10px; margin-top:10px; line-height:1.5;
-  }</style>
+  }
+
+  /* 顶部更新按钮 */
+  .hd-left{ display:flex; align-items:center; gap:8px; min-width:0; }
+  .upd-btn{
+    font-size:12px; padding:5px 11px; border-radius:14px; cursor:pointer;
+    border:1px solid var(--line); background:var(--card); color:var(--muted);
+    white-space:nowrap; -webkit-tap-highlight-color:transparent;
+  }
+  .upd-btn:active{ background:var(--bg); color:var(--accent); border-color:var(--accent); }</style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>考试通过率</h1>
+    <div class="hd-left">
+      <h1>考试通过率</h1>
+      <button type="button" class="upd-btn" id="topUpdBtn">⟳ 更新</button>
+    </div>
     <span class="month" id="monthLabel"></span>
   </header>
 
@@ -314,7 +326,6 @@
     <div id="dsSummary"></div>
     <div id="dsGrid"></div>
 
-    <div class="upd-entry"><a href="javascript:;" id="dsCheckUpd">检查更新 · v29</a></div>
   </div>
 
   <div class="card" style="display:none">
@@ -1839,7 +1850,8 @@
     if(tapCount >= 5){ tapCount = 0; showDiag(); }
   });
 
-  $('dsCheckUpd').addEventListener('click', checkUpdate);
+  var cuBtn = $('dsCheckUpd'); if(cuBtn) cuBtn.addEventListener('click', checkUpdate);
+  var topBtn = $('topUpdBtn'); if(topBtn) topBtn.addEventListener('click', checkUpdate);
   $('updClose').addEventListener('click', function(){ hide('dsUpdateOverlay'); });
   $('dsUpdateOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsUpdateOverlay'); });
   $('updCopy').addEventListener('click', function(){
