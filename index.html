@@ -365,7 +365,6 @@
         <span>📅</span>
       </button>
       <button class="btn" id="dsPull">拉取当天名单</button>
-      <button class="btn ghost" id="dsRefreshScore">刷新成绩（得手已出分则自动回填）</button>
       <button class="btn ghost" id="dsRelogin">换账号</button>
       <div class="hint" id="dsHint">点一次拉取，只列出选中日期考试的学员。</div>
     </div>
@@ -377,7 +376,6 @@
     </div>
     <div id="dsSummary"></div>
     <div id="dsGrid"></div>
-    <div class="upd-entry"><a href="javascript:;" id="dsDataTools">数据备份 · 存储自检</a></div>
 
   </div>
 
@@ -939,7 +937,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '39';
+  var APP_VER = '40';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1514,7 +1512,6 @@
       saveCache();
       applyDate();
       fillTimes(state.auth || a, subject);   // 后台补时段，不阻塞显示
-      setTimeout(function(){ refreshScores(true); }, 1200);   // 自动查一次成绩
     }).catch(function(e){
       if(/已停止/.test(e.message)){ dsToast('已停止拉取'); return; }
       dsToast('拉取失败：' + e.message);
@@ -2321,6 +2318,20 @@
   }
 
   /* ---- 在线更新 ---- */
+  function isAndroidApp(){
+    return /Android/i.test(navigator.userAgent) && !!window.AndroidBridge;
+  }
+  function onUpdateClick(){
+    if(!isAndroidApp()){
+      dsToast('正在刷新到最新版本…');
+      setTimeout(function(){
+        try{ location.replace(location.origin + location.pathname + '?r=' + Date.now()); }
+        catch(e){ location.reload(); }
+      }, 400);
+      return;
+    }
+    checkUpdate();
+  }
   function checkUpdate(){
     dsToast('正在检查更新…');
     var url = VER_URL + '?t=' + Date.now();
@@ -2401,7 +2412,7 @@
   });
 
   var cuBtn = $('dsCheckUpd'); if(cuBtn) cuBtn.addEventListener('click', checkUpdate);
-  var topBtn = $('topUpdBtn'); if(topBtn) topBtn.addEventListener('click', checkUpdate);
+  var topBtn = $('topUpdBtn'); if(topBtn) topBtn.addEventListener('click', onUpdateClick);
   $('updClose').addEventListener('click', function(){ hide('dsUpdateOverlay'); });
   $('dsUpdateOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsUpdateOverlay'); });
   $('updCopy').addEventListener('click', function(){
