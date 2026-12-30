@@ -859,7 +859,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '31';
+  var APP_VER = '32';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1014,11 +1014,23 @@
     try{
       var all = loadDetailAll();
       if(!all[state.date]) all[state.date] = {};
-      all[state.date][state.subject] = (state.rows || []).map(function(r){
+      var prev = all[state.date][state.subject] || [];
+      var map = {};
+      // 先放已保存的（只增不减）
+      prev.forEach(function(x){ var k=String(x.id||''); if(k) map[k] = x; });
+      // 再用当前显示的数据更新/补充
+      (state.rows || []).forEach(function(r){
         var k = keyOf(r);
-        return { id: k, name: r.name || '', cert: r.cert || '', mark: state.marks[k] || '' };
+        if(!k) return;
+        map[k] = { id: k, name: r.name || '', cert: r.cert || '',
+                   mark: state.marks[k] || (map[k] ? map[k].mark : ''),
+                   manual: !!r.manual, session: r.session || (map[k] ? map[k].session : '') };
       });
+      var out = [];
+      for(var k2 in map){ if(Object.prototype.hasOwnProperty.call(map,k2)) out.push(map[k2]); }
+      all[state.date][state.subject] = out;
       localStorage.setItem(DETAIL_KEY, JSON.stringify(all));
+      doBackup();
     }catch(e){}
   }
 
@@ -1531,6 +1543,22 @@
   function applyDate(){
     var d = state.date;
     var fromServer = (state.all || []).filter(function(r){ return r.examDate === d; });
+
+    // 合并已保存到本地的学员：重新拉取时人数只增不减
+    var seenId = {};
+    fromServer.forEach(function(r){ if(r.id) seenId[String(r.id)] = 1; });
+    var savedAll = loadDetailAll();
+    var savedList = (savedAll[d] && savedAll[d][state.subject]) || [];
+    savedList.forEach(function(x){
+      var id = String(x.id || '');
+      if(!id || seenId[id]) return;
+      seenId[id] = 1;
+      var sv = (state.sessions || {})[id + '|' + d + '|' + state.subject] || x.session || '';
+      fromServer.push({ id: id, name: x.name || '', cert: x.cert || '', phone: '',
+                        examDate: d, session: sv, subject: state.subject,
+                        manual: !!x.manual, kept: true });
+    });
+
     var manual = loadManual().map(function(m){
       return { id: m.id, name: m.name, cert: m.cert || '', phone: m.phone || '',
                examDate: d, session: '', subject: state.subject, manual: true };
@@ -1705,6 +1733,7 @@
       else data.entries.push(rec);
     }
     try{ window.__pr.save(data); window.__pr.render(); }catch(e){}
+    doBackup();
   }
 
   /* ---- 每日明细详情 ---- */
@@ -1790,6 +1819,47 @@
     if(state.marks[k]){ delete state.marks[k]; saveMarks(); }
     applyDate();
     dsToast('已移除');
+  }
+
+  /* ---- 本机自动快照（防数据被清空 / 便于覆盖安装前恢复） ---- */
+  var BACKUP_KEY = 'deshou_backup_v1';
+  function doBackup(){
+    try{
+      var snap = {
+        e: localStorage.getItem('passrate_entries_v1'),
+        m: localStorage.getItem(MARK_KEY),
+        u: localStorage.getItem(MANUAL_KEY),
+        d: localStorage.getItem(DETAIL_KEY),
+        s: localStorage.getItem(SESS_KEY),
+        y: localStorage.getItem('passrate_salary_v1'),
+        g: localStorage.getItem('passrate_gear'),
+        at: Date.now()
+      };
+      localStorage.setItem(BACKUP_KEY, JSON.stringify(snap));
+    }catch(e){}
+  }
+  function autoRestore(){
+    try{
+      var raw = localStorage.getItem(BACKUP_KEY);
+      if(!raw) return false;
+      var snap = JSON.parse(raw);
+      if(!snap || !snap.e) return false;
+      var cur = localStorage.getItem('passrate_entries_v1');
+      var curEmpty = (!cur) || cur.indexOf('"date"') < 0;
+      var bakHas = snap.e.indexOf('"date"') >= 0;
+      if(curEmpty && bakHas){
+        localStorage.setItem('passrate_entries_v1', snap.e);
+        if(snap.m) localStorage.setItem(MARK_KEY, snap.m);
+        if(snap.u) localStorage.setItem(MANUAL_KEY, snap.u);
+        if(snap.d) localStorage.setItem(DETAIL_KEY, snap.d);
+        if(snap.s) localStorage.setItem(SESS_KEY, snap.s);
+        if(snap.y) localStorage.setItem('passrate_salary_v1', snap.y);
+        if(snap.g) localStorage.setItem('passrate_gear', snap.g);
+        dsToast('已从本机快照恢复之前的数据');
+        return true;
+      }
+    }catch(e){}
+    return false;
   }
 
   /* ---- 在线更新 ---- */
@@ -1991,6 +2061,7 @@
   var subjEl = $('dsSubject');
   if(subjEl) subjEl.value = state.subject;
 
+  if(autoRestore()){ try{ if(window.__pr) window.__pr.render(); }catch(e){} }
   state.marks = loadMarks();
   state.sessions = loadSessions();
   state.auth = loadAuth();
