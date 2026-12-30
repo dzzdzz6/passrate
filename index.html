@@ -273,17 +273,27 @@
   }
   .cloud-box label{ font-size:12.5px; color:var(--muted); margin:8px 0 4px; display:block; }
 
-  /* iOS 添加到主屏幕提示 */
-  .ios-tip{
-    position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px);
-    background:#111; color:#fff; border-radius:14px; padding:14px 14px;
-    display:flex; align-items:center; gap:10px; z-index:60;
-    box-shadow:0 8px 24px rgba(0,0,0,.28);
+  /* iOS 顶部细条提示 */
+  .ios-bar{
+    position:fixed; left:0; right:0; top:0; z-index:60;
+    padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;
+    background:rgba(17,17,17,.92); color:#fff;
+    display:flex; align-items:center; gap:8px;
+    font-size:12.5px; line-height:1.4;
+    animation:iosBarIn .25s ease-out;
   }
-  .ios-tip-txt{ flex:1; font-size:13px; line-height:1.5; }
-  .ios-tip-btn{
-    flex:0 0 auto; font-size:13px; font-weight:600; padding:7px 14px;
-    border-radius:9px; border:none; background:var(--accent); color:#fff; cursor:pointer;
+  @keyframes iosBarIn{ from{ transform:translateY(-100%); } to{ transform:translateY(0); } }
+  .ios-bar-txt{ flex:1; }
+  .ios-bar-x{
+    flex:0 0 auto; width:22px; height:22px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.35); background:transparent; color:#fff;
+    font-size:14px; line-height:1; cursor:pointer; padding:0;
+  }
+  .ios-steps{ margin-top:6px; }
+  .ios-step{ display:flex; gap:10px; align-items:flex-start; padding:8px 0; font-size:13.5px; line-height:1.5; }
+  .ios-step b{
+    flex:0 0 20px; height:20px; border-radius:50%; background:var(--accent); color:#fff;
+    display:inline-flex; align-items:center; justify-content:center; font-size:12px;
   }</style>
 </head>
 <body>
@@ -912,7 +922,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '36';
+  var APP_VER = '37';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1992,7 +2002,7 @@
     r.readAsText(file);
   }
 
-  /* ---- iOS 主屏幕提示 ---- */
+  /* ---- iOS 主屏幕提示（轻量、自动淡出） ---- */
   function isIOS(){
     return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
   }
@@ -2002,24 +2012,46 @@
              (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     }catch(e){ return false; }
   }
-  var IOS_TIP_KEY = 'deshou_ios_tip_v1';
   function showIOSTip(){
     if(!isIOS() || isStandaloneMode()) return;
-    try{ if(localStorage.getItem(IOS_TIP_KEY) === '1') return; }catch(e){}
-    if($('iosTip')) return;
-    var d = document.createElement('div');
-    d.id = 'iosTip';
-    d.className = 'ios-tip';
-    d.innerHTML = '<div class="ios-tip-txt">点下方「分享 → 添加到主屏幕」，以后从桌面图标打开，数据才不会被清掉。</div>'
-                + '<button type="button" class="ios-tip-btn" id="iosTipOk">知道了</button>';
-    document.body.appendChild(d);
-    var btn = $('iosTipOk');
-    if(btn) btn.addEventListener('click', function(){
-      try{ localStorage.setItem(IOS_TIP_KEY, '1'); }catch(e){}
-      d.parentNode.removeChild(d);
-    });
+    if($('iosBar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'iosBar';
+    bar.className = 'ios-bar';
+    bar.innerHTML = '<span class="ios-bar-txt">点底部「分享」→「添加到主屏幕」，数据才不会被清</span>'
+                  + '<button type="button" class="ios-bar-x" id="iosBarX">×</button>';
+    document.body.appendChild(bar);
+    var x = $('iosBarX');
+    if(x) x.addEventListener('click', function(ev){ ev.stopPropagation(); hideIOSBar(); });
+    bar.addEventListener('click', function(){ showIOSHelp(); });
+    setTimeout(hideIOSBar, 6000);
   }
-
+  function hideIOSBar(){
+    var b = $('iosBar');
+    if(b && b.parentNode){ b.parentNode.removeChild(b); }
+  }
+  function showIOSHelp(){
+    hideIOSBar();
+    if($('iosHelp')) return;
+    var d = document.createElement('div');
+    d.id = 'iosHelp';
+    d.className = 'overlay show';
+    d.innerHTML = '<div class="sheet">'
+      + '<div class="title">添加到主屏幕（一步搞定）</div>'
+      + '<div class="ios-steps">'
+      + '<div class="ios-step"><b>1</b><span>点 Safari 底部中间的 <b>分享按钮</b>（方框带向上箭头）</span></div>'
+      + '<div class="ios-step"><b>2</b><span>在弹出的列表里往下找，点 <b>「添加到主屏幕」</b></span></div>'
+      + '<div class="ios-step"><b>3</b><span>右上角点 <b>「添加」</b></span></div>'
+      + '<div class="ios-step"><b>4</b><span>以后只用桌面上的新图标打开，数据就稳了</span></div>'
+      + '</div>'
+      + '<div class="hint" style="margin-top:10px">说明：iOS 不允许网页自动添加图标，必须手动这一次。</div>'
+      + '<div class="btns" style="margin-top:14px"><button class="btn" id="iosHelpOk">我知道了</button></div>'
+      + '</div>';
+    document.body.appendChild(d);
+    var ok = $('iosHelpOk');
+    if(ok) ok.addEventListener('click', function(){ if(d.parentNode) d.parentNode.removeChild(d); });
+    d.addEventListener('click', function(ev){ if(ev.target === d && d.parentNode) d.parentNode.removeChild(d); });
+  }
   /* ---- 云端同步（GitHub Gist） ---- */
   var CLOUD_KEY = 'deshou_cloud_v1';
   function loadCloud(){
