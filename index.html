@@ -294,7 +294,10 @@
   .ios-step b{
     flex:0 0 20px; height:20px; border-radius:50%; background:var(--accent); color:#fff;
     display:inline-flex; align-items:center; justify-content:center; font-size:12px;
-  }</style>
+  }
+
+  /* 卡片上的分数 */
+  .ds-stu .sc{ font-size:11.5px; color:var(--accent); font-weight:700; margin:-3px 0 6px; }</style>
 </head>
 <body>
 <div class="wrap">
@@ -354,6 +357,7 @@
         <span>📅</span>
       </button>
       <button class="btn" id="dsPull">拉取当天名单</button>
+      <button class="btn ghost" id="dsRefreshScore">刷新成绩（得手已出分则自动回填）</button>
       <button class="btn ghost" id="dsRelogin">换账号</button>
       <div class="hint" id="dsHint">点一次拉取，只列出选中日期考试的学员。</div>
     </div>
@@ -922,13 +926,14 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '37';
+  var APP_VER = '38';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
   var COACH_STU_PATH = '/user/studentManage/coachStudentPageList';
   var APPOINTED_PATH = '/api/user/student/reservation/selectAppointedInfoList';
   var TRAIN_EXAM_PATH = '/api/todayStudent/studentTrainAndExamV2';
+  var SCORE_PATH      = '/api/user/student/exam/selectStudentScoreInfo';
   var PAGE_SIZE = 20;
   var MAX_PAGES = 30;
   var PULL_DEADLINE_MS = 20000;
@@ -1496,6 +1501,7 @@
       saveCache();
       applyDate();
       fillTimes(state.auth || a, subject);   // 后台补时段，不阻塞显示
+      setTimeout(function(){ refreshScores(true); }, 1200);   // 自动查一次成绩
     }).catch(function(e){
       if(/已停止/.test(e.message)){ dsToast('已停止拉取'); return; }
       dsToast('拉取失败：' + e.message);
@@ -1695,6 +1701,7 @@
     return '<div class="' + cls + '" data-k="' + esc(k) + '">'
          +   (isManual ? '<button type="button" class="rm" data-rm="' + esc(k) + '">×</button>' : '')
          +   '<div class="nm">' + esc(r.name || '—') + '</div>'
+         +   (r.score && String(r.score).length ? '<div class="sc">' + esc(r.score) + ' 分</div>' : '')
          +   '<div class="ops">'
          +     '<button type="button" class="op pass' + (m === 'pass' ? ' on' : '') + '" data-m="pass">通过</button>'
          +     '<button type="button" class="op fail' + (m === 'fail' ? ' on' : '') + '" data-m="fail">挂科</button>'
@@ -2152,6 +2159,84 @@
     });
   }
 
+  /* ---- 成绩查询（得手已出成绩则自动回填） ---- */
+  function passLine(subject){
+    return (subject === 'subject1' || subject === 'subject4') ? 90 : 80;
+  }
+  function fetchScores(cur, subject){
+    return api(cur.host, SCORE_PATH, { page:1, limit:50, subject:subject, searchData:'' }, cur.token)
+      .then(function(j){
+        if(j.code !== 200 && j.code !== 0) throw new Error(j.msg || ('code ' + j.code));
+        var groups = (j.data && j.data.list) || [];
+        var out = [];
+        groups.forEach(function(g){
+          var arr = (g && g.studentReservationExamVOList) || [];
+          arr.forEach(function(x){
+            out.push({
+              id: String(x.studentId || ''),
+              name: x.studentName || '',
+              date: String(x.examDate || '').slice(0,10),
+              score: String(x.examScore == null ? '' : x.examScore),
+              status: x.examStatus,
+              session: x.examSession || ''
+            });
+          });
+        });
+        return out;
+      });
+  }
+  function applyScores(scores){
+    var line = passLine(state.subject);
+    var hit = 0, filled = 0;
+    (state.rows || []).forEach(function(r){
+      var sid = String(r.id || '');
+      if(!sid) return;
+      var found = null;
+      for(var i=0;i<scores.length;i++){
+        var sc = scores[i];
+        if(sc.id === sid && sc.date === r.examDate){ found = sc; break; }
+      }
+      if(!found) return;
+      hit++;
+      r.score = found.score;
+      r.scoreStatus = found.status;
+      r.scoreSession = found.session;
+      if(found.score !== '' && !isNaN(Number(found.score))){
+        var v = Number(found.score);
+        var mark = (v >= line) ? 'pass' : 'fail';
+        // 只在没手动标过时自动填，且分数>0才视为有效成绩
+        if(!state.marks[sid] && v > 0){
+          state.marks[sid] = mark;
+          filled++;
+        }
+      }
+    });
+    if(hit){
+      saveMarks();
+      renderGrid();
+      renderSummary();
+      saveDetail();
+    }
+    return { hit: hit, filled: filled };
+  }
+  function refreshScores(silent){
+    var a = state.auth;
+    if(!a || !a.token){ if(!silent) dsToast('请先登录'); return Promise.resolve(0); }
+    var hint = $('dsHint');
+    if(!silent && hint) hint.textContent = '正在查成绩…';
+    return fetchScores(a, state.subject).then(function(scores){
+      var r = applyScores(scores);
+      if(!silent){
+        if(r.hit === 0) dsToast('得手还没出成绩');
+        else dsToast('已回填 ' + r.filled + ' 人成绩（共 ' + r.hit + ' 人有记录）');
+      }
+      return r.hit;
+    }).catch(function(e){
+      if(!silent) dsToast('查成绩失败：' + e.message);
+      return 0;
+    });
+  }
+
   /* 自动上传（防抖） */
   var cloudTimer = null;
   function scheduleCloudPush(){
@@ -2302,6 +2387,8 @@
   });
 
   $('dsPull').addEventListener('click', pull);
+  var rsBtn = $('dsRefreshScore');
+  if(rsBtn) rsBtn.addEventListener('click', function(){ refreshScores(false); });
 
   $('dsSubject').addEventListener('change', function(){
     state.subject = this.value;
