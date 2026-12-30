@@ -271,7 +271,20 @@
     background:var(--bg); border:1px solid var(--line); border-radius:9px;
     color:var(--ink); outline:none; margin-bottom:6px;
   }
-  .cloud-box label{ font-size:12.5px; color:var(--muted); margin:8px 0 4px; display:block; }</style>
+  .cloud-box label{ font-size:12.5px; color:var(--muted); margin:8px 0 4px; display:block; }
+
+  /* iOS 添加到主屏幕提示 */
+  .ios-tip{
+    position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px);
+    background:#111; color:#fff; border-radius:14px; padding:14px 14px;
+    display:flex; align-items:center; gap:10px; z-index:60;
+    box-shadow:0 8px 24px rgba(0,0,0,.28);
+  }
+  .ios-tip-txt{ flex:1; font-size:13px; line-height:1.5; }
+  .ios-tip-btn{
+    flex:0 0 auto; font-size:13px; font-weight:600; padding:7px 14px;
+    border-radius:9px; border:none; background:var(--accent); color:#fff; cursor:pointer;
+  }</style>
 </head>
 <body>
 <div class="wrap">
@@ -899,7 +912,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '35';
+  var APP_VER = '36';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1933,6 +1946,7 @@
     lines.push('本机存储：' + (usable ? '可用' : '不可用（可能开了无痕浏览）'));
     lines.push('已记录天数：' + days + ' 天');
     lines.push('自动快照：' + (bk && bk.at ? new Date(bk.at).toLocaleString() : '无'));
+    lines.push('运行方式：' + (isStandaloneMode() ? '主屏幕 App（数据较稳）' : '浏览器标签（易被清理）'));
     lines.push('当前地址：' + location.host + location.pathname);
 
     $('dsDataMsg').textContent = '把数据导出成文件存到「文件」App 或 iCloud，换容器/重装后再导入。';
@@ -1976,6 +1990,34 @@
       }
     };
     r.readAsText(file);
+  }
+
+  /* ---- iOS 主屏幕提示 ---- */
+  function isIOS(){
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  }
+  function isStandaloneMode(){
+    try{
+      return (window.navigator.standalone === true) ||
+             (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    }catch(e){ return false; }
+  }
+  var IOS_TIP_KEY = 'deshou_ios_tip_v1';
+  function showIOSTip(){
+    if(!isIOS() || isStandaloneMode()) return;
+    try{ if(localStorage.getItem(IOS_TIP_KEY) === '1') return; }catch(e){}
+    if($('iosTip')) return;
+    var d = document.createElement('div');
+    d.id = 'iosTip';
+    d.className = 'ios-tip';
+    d.innerHTML = '<div class="ios-tip-txt">点下方「分享 → 添加到主屏幕」，以后从桌面图标打开，数据才不会被清掉。</div>'
+                + '<button type="button" class="ios-tip-btn" id="iosTipOk">知道了</button>';
+    document.body.appendChild(d);
+    var btn = $('iosTipOk');
+    if(btn) btn.addEventListener('click', function(){
+      try{ localStorage.setItem(IOS_TIP_KEY, '1'); }catch(e){}
+      d.parentNode.removeChild(d);
+    });
   }
 
   /* ---- 云端同步（GitHub Gist） ---- */
@@ -2344,6 +2386,7 @@
 
   if(autoRestore()){ try{ if(window.__pr) window.__pr.render(); }catch(e){} }
   autoCloudRestore();
+  showIOSTip();
   state.marks = loadMarks();
   state.sessions = loadSessions();
   state.auth = loadAuth();
