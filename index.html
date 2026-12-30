@@ -259,7 +259,19 @@
     border:1px solid var(--line); background:var(--card); color:var(--muted);
     white-space:nowrap; -webkit-tap-highlight-color:transparent;
   }
-  .upd-btn:active{ background:var(--bg); color:var(--accent); border-color:var(--accent); }</style>
+  .upd-btn:active{ background:var(--bg); color:var(--accent); border-color:var(--accent); }
+
+  /* 云端同步区 */
+  .cloud-box{
+    margin-top:16px; padding-top:14px; border-top:1px solid var(--line);
+  }
+  .cloud-title{ font-size:13.5px; font-weight:700; color:var(--ink); margin-bottom:8px; }
+  .cloud-box input[type=password], .cloud-box input[type=text]{
+    width:100%; font-size:14px; padding:9px 11px;
+    background:var(--bg); border:1px solid var(--line); border-radius:9px;
+    color:var(--ink); outline:none; margin-bottom:6px;
+  }
+  .cloud-box label{ font-size:12.5px; color:var(--muted); margin:8px 0 4px; display:block; }</style>
 </head>
 <body>
 <div class="wrap">
@@ -435,6 +447,20 @@
     </div>
     <button class="btn ghost" id="dsDataImport">导入文件</button>
     <input type="file" id="dsDataFile" accept=".json,application/json" style="display:none">
+
+    <div class="cloud-box">
+      <div class="cloud-title">云端同步（GitHub Gist）</div>
+      <div class="hint" id="cloudState">未配置</div>
+      <label>GitHub Token（勾 gist 权限）</label>
+      <input type="password" id="cloudToken" placeholder="ghp_... 或 github_pat_...">
+      <label>Gist ID（留空自动创建）</label>
+      <input type="text" id="cloudGist" placeholder="可留空">
+      <div class="btns" style="margin-top:10px">
+        <button class="btn cancel" id="cloudSave">保存配置</button>
+        <button class="btn" id="cloudPush">上传到云端</button>
+      </div>
+      <button class="btn ghost" id="cloudPull">从云端恢复</button>
+    </div>
     <div class="upd-link" id="dsDataDetail" style="display:none"></div>
   </div>
 </div>
@@ -873,7 +899,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '33';
+  var APP_VER = '34';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1951,6 +1977,105 @@
     r.readAsText(file);
   }
 
+  /* ---- 云端同步（GitHub Gist） ---- */
+  var CLOUD_KEY = 'deshou_cloud_v1';
+  function loadCloud(){
+    try{ return JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null'); }catch(e){ return null; }
+  }
+  function saveCloud(c){ try{ localStorage.setItem(CLOUD_KEY, JSON.stringify(c)); }catch(e){} }
+
+  function cloudState(msg){
+    var el = $('cloudState');
+    if(el) el.textContent = msg;
+  }
+  function renderCloud(){
+    var c = loadCloud();
+    if(c && c.token){
+      cloudState('已配置' + (c.gist ? (' · Gist ' + c.gist.slice(0,8) + '…') : ' · 尚无 Gist（上传时会创建）') + (c.at ? (' · 上次 ' + new Date(c.at).toLocaleString()) : ''));
+      if($('cloudToken') && !$('cloudToken').value) $('cloudToken').value = c.token;
+      if($('cloudGist') && !$('cloudGist').value) $('cloudGist').value = c.gist || '';
+    }else{
+      cloudState('未配置 · 填 Token 后可上传/恢复');
+    }
+  }
+
+  function gistRequest(method, path, body, token){
+    var opt = {
+      method: method,
+      headers: { 'Accept':'application/vnd.github+json', 'Authorization':'Bearer ' + token, 'Content-Type':'application/json' },
+      body: body ? JSON.stringify(body) : null
+    };
+    return fetch('https://api.github.com' + path, opt).then(function(r){
+      return r.text().then(function(t){
+        var j = null; try{ j = JSON.parse(t); }catch(e){}
+        if(r.status >= 400) throw new Error((j && j.message) || ('HTTP ' + r.status));
+        return j;
+      });
+    });
+  }
+
+  function cloudPush(){
+    var token = ($('cloudToken').value || '').trim();
+    var gist = ($('cloudGist').value || '').trim();
+    if(!token){ dsToast('请先填 GitHub Token'); return; }
+    cloudState('正在上传…');
+    var payload = { v:1, at: Date.now(), data: dataSnap() };
+    var content = JSON.stringify(payload);
+    var files = { 'passrate.json': { content: content } };
+
+    var p;
+    if(gist){
+      p = gistRequest('PATCH', '/gists/' + gist, { files: files }, token);
+    }else{
+      p = gistRequest('POST', '/gists', { description:'passrate backup', public:false, files: files }, token)
+            .then(function(j){ gist = j.id; if($('cloudGist')) $('cloudGist').value = gist; return j; });
+    }
+    p.then(function(){
+      saveCloud({ token: token, gist: gist, at: Date.now() });
+      renderCloud();
+      dsToast('已上传到云端');
+    }).catch(function(e){
+      cloudState('上传失败：' + e.message);
+      dsToast('上传失败：' + e.message);
+    });
+  }
+
+  function cloudPull(){
+    var token = ($('cloudToken').value || '').trim();
+    var gist = ($('cloudGist').value || '').trim();
+    if(!token){ dsToast('请先填 GitHub Token'); return; }
+    if(!gist){ dsToast('请先填 Gist ID'); return; }
+    cloudState('正在下载…');
+    gistRequest('GET', '/gists/' + gist, null, token).then(function(j){
+      var f = j && j.files && j.files['passrate.json'];
+      if(!f) throw new Error('云端没有 passrate.json');
+      var content = f.content;
+      if(f.truncated && f.raw_url){
+        return fetch(f.raw_url).then(function(r){ return r.text(); }).then(function(t){
+          return JSON.parse(t);
+        });
+      }
+      return JSON.parse(content);
+    }).then(function(payload){
+      var d = payload && payload.data;
+      if(!d) throw new Error('云端数据格式不对');
+      if(d.entries) localStorage.setItem('passrate_entries_v1', d.entries);
+      if(d.marks) localStorage.setItem(MARK_KEY, d.marks);
+      if(d.manual) localStorage.setItem(MANUAL_KEY, d.manual);
+      if(d.detail) localStorage.setItem(DETAIL_KEY, d.detail);
+      if(d.sessions) localStorage.setItem(SESS_KEY, d.sessions);
+      if(d.salary) localStorage.setItem('passrate_salary_v1', d.salary);
+      if(d.gear) localStorage.setItem('passrate_gear', d.gear);
+      doBackup();
+      saveCloud({ token: token, gist: gist, at: Date.now() });
+      dsToast('已从云端恢复，正在刷新…');
+      setTimeout(function(){ location.reload(); }, 700);
+    }).catch(function(e){
+      cloudState('恢复失败：' + e.message);
+      dsToast('恢复失败：' + e.message);
+    });
+  }
+
   /* ---- 在线更新 ---- */
   function checkUpdate(){
     dsToast('正在检查更新…');
@@ -2008,6 +2133,16 @@
     tapTimer = setTimeout(function(){ tapCount = 0; }, 1200);
     if(tapCount >= 5){ tapCount = 0; showDiag(); }
   });
+
+  $('cloudSave').addEventListener('click', function(){
+    var token = ($('cloudToken').value || '').trim();
+    if(!token){ dsToast('请填 Token'); return; }
+    saveCloud({ token: token, gist: ($('cloudGist').value || '').trim(), at: 0 });
+    renderCloud();
+    dsToast('已保存配置');
+  });
+  $('cloudPush').addEventListener('click', cloudPush);
+  $('cloudPull').addEventListener('click', cloudPull);
 
   var dtBtn = $('dsDataTools'); if(dtBtn) dtBtn.addEventListener('click', openDataTools);
   $('dsDataClose').addEventListener('click', function(){ hide('dsDataOverlay'); });
