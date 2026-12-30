@@ -899,7 +899,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '34';
+  var APP_VER = '35';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1877,6 +1877,7 @@
       };
       localStorage.setItem(BACKUP_KEY, JSON.stringify(snap));
     }catch(e){}
+    scheduleCloudPush();
   }
   function autoRestore(){
     try{
@@ -2040,9 +2041,10 @@
     });
   }
 
-  function cloudPull(){
-    var token = ($('cloudToken').value || '').trim();
-    var gist = ($('cloudGist').value || '').trim();
+  function cloudPull(silent){
+    var cfg = loadCloud() || {};
+    var token = ($('cloudToken') && $('cloudToken').value ? $('cloudToken').value : (cfg.token || '')).trim();
+    var gist = ($('cloudGist') && $('cloudGist').value ? $('cloudGist').value : (cfg.gist || '')).trim();
     if(!token){ dsToast('请先填 GitHub Token'); return; }
     if(!gist){ dsToast('请先填 Gist ID'); return; }
     cloudState('正在下载…');
@@ -2072,8 +2074,52 @@
       setTimeout(function(){ location.reload(); }, 700);
     }).catch(function(e){
       cloudState('恢复失败：' + e.message);
-      dsToast('恢复失败：' + e.message);
+      if(!silent) dsToast('恢复失败：' + e.message);
     });
+  }
+
+  /* 自动上传（防抖） */
+  var cloudTimer = null;
+  function scheduleCloudPush(){
+    var c = loadCloud();
+    if(!c || !c.token) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(function(){ silentPush(); }, 4000);
+  }
+  function silentPush(){
+    var c = loadCloud();
+    if(!c || !c.token) return;
+    var payload = { v:1, at: Date.now(), data: dataSnap() };
+    var files = { 'passrate.json': { content: JSON.stringify(payload) } };
+    var p;
+    if(c.gist){
+      p = gistRequest('PATCH', '/gists/' + c.gist, { files: files }, c.token);
+    }else{
+      p = gistRequest('POST', '/gists', { description:'passrate backup', public:false, files: files }, c.token)
+            .then(function(j){ c.gist = j.id; if($('cloudGist')) $('cloudGist').value = j.id; });
+    }
+    p.then(function(){
+      var cur = loadCloud() || c;
+      cur.at = Date.now();
+      saveCloud(cur);
+      renderCloud();
+    }).catch(function(e){
+      cloudState('自动同步失败：' + e.message + '（数据仍在本机）');
+    });
+  }
+
+  /* 本地为空时，自动从云端拉回 */
+  function autoCloudRestore(){
+    var c = loadCloud();
+    if(!c || !c.token || !c.gist) return;
+    var e = localStorage.getItem('passrate_entries_v1');
+    var empty = !e || e.indexOf('"date"') < 0;
+    var d = localStorage.getItem(DETAIL_KEY);
+    var noDetail = !d || d === '{}';
+    if(empty && noDetail){
+      cloudState('本机为空，正在从云端恢复…');
+      cloudPull(true);
+    }
   }
 
   /* ---- 在线更新 ---- */
@@ -2297,6 +2343,7 @@
   if(subjEl) subjEl.value = state.subject;
 
   if(autoRestore()){ try{ if(window.__pr) window.__pr.render(); }catch(e){} }
+  autoCloudRestore();
   state.marks = loadMarks();
   state.sessions = loadSessions();
   state.auth = loadAuth();
