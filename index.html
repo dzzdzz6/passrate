@@ -325,6 +325,7 @@
 
     <div id="dsSummary"></div>
     <div id="dsGrid"></div>
+    <div class="upd-entry"><a href="javascript:;" id="dsDataTools">数据备份 · 存储自检</a></div>
 
   </div>
 
@@ -424,6 +425,19 @@
   </div>
 </div>
 
+<div class="overlay" id="dsDataOverlay">
+  <div class="sheet">
+    <div class="title">数据备份</div>
+    <div class="msg" id="dsDataMsg"></div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn cancel" id="dsDataClose">关闭</button>
+      <button class="btn" id="dsDataExport">导出文件</button>
+    </div>
+    <button class="btn ghost" id="dsDataImport">导入文件</button>
+    <input type="file" id="dsDataFile" accept=".json,application/json" style="display:none">
+    <div class="upd-link" id="dsDataDetail" style="display:none"></div>
+  </div>
+</div>
 <div class="overlay" id="dsUpdateOverlay">
   <div class="sheet">
     <div class="title" id="updTitle">发现新版本</div>
@@ -859,7 +873,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '32';
+  var APP_VER = '33';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -1862,6 +1876,81 @@
     return false;
   }
 
+  /* ---- 数据备份 / 存储自检 ---- */
+  function dataSnap(){
+    return {
+      v: 1,
+      at: Date.now(),
+      entries: localStorage.getItem('passrate_entries_v1'),
+      marks: localStorage.getItem(MARK_KEY),
+      manual: localStorage.getItem(MANUAL_KEY),
+      detail: localStorage.getItem(DETAIL_KEY),
+      sessions: localStorage.getItem(SESS_KEY),
+      salary: localStorage.getItem('passrate_salary_v1'),
+      gear: localStorage.getItem('passrate_gear')
+    };
+  }
+  function openDataTools(){
+    var snap = dataSnap();
+    var days = 0;
+    try{
+      var e = snap.entries ? JSON.parse(snap.entries) : null;
+      if(e && e.entries) days = e.entries.length;
+    }catch(e){}
+    var bk = null;
+    try{ bk = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null'); }catch(e){}
+    var usable = false;
+    try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); usable = true; }catch(e){}
+
+    var lines = [];
+    lines.push('本机存储：' + (usable ? '可用' : '不可用（可能开了无痕浏览）'));
+    lines.push('已记录天数：' + days + ' 天');
+    lines.push('自动快照：' + (bk && bk.at ? new Date(bk.at).toLocaleString() : '无'));
+    lines.push('当前地址：' + location.host + location.pathname);
+
+    $('dsDataMsg').textContent = '把数据导出成文件存到「文件」App 或 iCloud，换容器/重装后再导入。';
+    $('dsDataDetail').style.display = '';
+    $('dsDataDetail').innerHTML = lines.join('<br>');
+    show('dsDataOverlay');
+  }
+  function exportDataFile(){
+    var json = JSON.stringify(dataSnap());
+    var name = 'passrate-backup-' + new Date().toISOString().slice(0,10) + '.json';
+    try{
+      var blob = new Blob([json], { type:'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} }, 4000);
+      dsToast('已导出 ' + name);
+    }catch(e){
+      dsToast('导出失败：' + e.message);
+    }
+  }
+  function importDataFile(file){
+    var r = new FileReader();
+    r.onload = function(){
+      try{
+        var d = JSON.parse(r.result);
+        if(!d || (!d.entries && !d.detail)) throw new Error('文件里没有数据');
+        if(d.entries) localStorage.setItem('passrate_entries_v1', d.entries);
+        if(d.marks) localStorage.setItem(MARK_KEY, d.marks);
+        if(d.manual) localStorage.setItem(MANUAL_KEY, d.manual);
+        if(d.detail) localStorage.setItem(DETAIL_KEY, d.detail);
+        if(d.sessions) localStorage.setItem(SESS_KEY, d.sessions);
+        if(d.salary) localStorage.setItem('passrate_salary_v1', d.salary);
+        if(d.gear) localStorage.setItem('passrate_gear', d.gear);
+        doBackup();
+        dsToast('导入成功，正在刷新…');
+        setTimeout(function(){ location.reload(); }, 600);
+      }catch(e){
+        dsToast('导入失败：' + e.message);
+      }
+    };
+    r.readAsText(file);
+  }
+
   /* ---- 在线更新 ---- */
   function checkUpdate(){
     dsToast('正在检查更新…');
@@ -1918,6 +2007,17 @@
     clearTimeout(tapTimer);
     tapTimer = setTimeout(function(){ tapCount = 0; }, 1200);
     if(tapCount >= 5){ tapCount = 0; showDiag(); }
+  });
+
+  var dtBtn = $('dsDataTools'); if(dtBtn) dtBtn.addEventListener('click', openDataTools);
+  $('dsDataClose').addEventListener('click', function(){ hide('dsDataOverlay'); });
+  $('dsDataOverlay').addEventListener('click', function(ev){ if(ev.target === this) hide('dsDataOverlay'); });
+  $('dsDataExport').addEventListener('click', exportDataFile);
+  $('dsDataImport').addEventListener('click', function(){ $('dsDataFile').click(); });
+  $('dsDataFile').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    if(f) importDataFile(f);
+    this.value = '';
   });
 
   var cuBtn = $('dsCheckUpd'); if(cuBtn) cuBtn.addEventListener('click', checkUpdate);
