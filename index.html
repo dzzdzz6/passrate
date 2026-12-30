@@ -297,7 +297,15 @@
   }
 
   /* 卡片上的分数 */
-  .ds-stu .sc{ font-size:11.5px; color:var(--accent); font-weight:700; margin:-3px 0 6px; }</style>
+  .ds-stu .sc{ font-size:11.5px; color:var(--accent); font-weight:700; margin:-3px 0 6px; }
+
+  /* 批量快捷按钮 */
+  .ds-quick{ display:flex; gap:8px; margin-top:12px; }
+  .ds-quick .q-btn{
+    flex:1; font-size:12.5px; padding:9px 0; border-radius:10px; cursor:pointer;
+    border:1px solid var(--line); background:var(--bg); color:var(--muted);
+  }
+  .ds-quick .q-btn:active{ background:var(--accent); color:#fff; border-color:var(--accent); }</style>
 </head>
 <body>
 <div class="wrap">
@@ -362,6 +370,11 @@
       <div class="hint" id="dsHint">点一次拉取，只列出选中日期考试的学员。</div>
     </div>
 
+    <div class="ds-quick" id="dsQuick">
+      <button type="button" class="q-btn" id="dsAllPass">全部通过</button>
+      <button type="button" class="q-btn" id="dsAllFail">全部挂科</button>
+      <button type="button" class="q-btn" id="dsClearMarks">清空标记</button>
+    </div>
     <div id="dsSummary"></div>
     <div id="dsGrid"></div>
     <div class="upd-entry"><a href="javascript:;" id="dsDataTools">数据备份 · 存储自检</a></div>
@@ -926,7 +939,7 @@
   var AUTH_KEY = 'deshou_auth_v1';
   var SUBJ_KEY = 'deshou_subject_v1';
   var MARK_KEY = 'deshou_marks_v1';
-  var APP_VER = '38';
+  var APP_VER = '39';
   var VER_URL = 'https://dzzdzz6.github.io/passrate/version.json';
   var UA = 'okhttp/4.9.0 Android/33 dsTeacher/1.8.4';
   var LOGIN_PATH     = '/school/staffUserLogin/login';
@@ -2159,9 +2172,35 @@
     });
   }
 
+  /* ---- 批量标记 ---- */
+  function markAll(mark){
+    var n = 0;
+    (state.rows || []).forEach(function(r){
+      var k = keyOf(r);
+      if(!k) return;
+      if(!state.marks[k]){ state.marks[k] = mark; n++; }
+    });
+    if(n){
+      saveMarks(); renderGrid(); renderSummary(); saveDetail(); syncEntries();
+      dsToast('已把 ' + n + ' 人标为「' + (mark==='pass'?'通过':(mark==='fail'?'挂科':'取消')) + '」');
+    }else{
+      dsToast('没有未标记的学员');
+    }
+  }
+  function clearMarks(){
+    var n = 0;
+    (state.rows || []).forEach(function(r){
+      var k = keyOf(r);
+      if(k && state.marks[k]){ delete state.marks[k]; n++; }
+    });
+    if(n){ saveMarks(); renderGrid(); renderSummary(); saveDetail(); syncEntries(); dsToast('已清空 ' + n + ' 人的标记'); }
+    else dsToast('本来就没有标记');
+  }
+
   /* ---- 成绩查询（得手已出成绩则自动回填） ---- */
   function passLine(subject){
-    return (subject === 'subject1' || subject === 'subject4') ? 90 : 80;
+    if(subject === 'subject2') return 80;   // 科目二 80 分及格
+    return 90;                              // 科目一/三/四 90 分合格
   }
   function fetchScores(cur, subject){
     return api(cur.host, SCORE_PATH, { page:1, limit:50, subject:subject, searchData:'' }, cur.token)
@@ -2312,6 +2351,7 @@
       subject: state.subject, date: state.date,
       allRows: state.all.length, dayRows: state.rows.length,
       timeErr: state.timeErr || null,
+      scoreSample: state.scoreSample || null,
       timeLog: (state.timeLog || []).slice(0, 3),
       timeCount: state.timeCount || 0,
       timeSample: state.timeSample || null,
@@ -2387,6 +2427,9 @@
   });
 
   $('dsPull').addEventListener('click', pull);
+  var allPassBtn = $('dsAllPass'); if(allPassBtn) allPassBtn.addEventListener('click', function(){ markAll('pass'); });
+  var allFailBtn = $('dsAllFail'); if(allFailBtn) allFailBtn.addEventListener('click', function(){ markAll('fail'); });
+  var clearBtn = $('dsClearMarks'); if(clearBtn) clearBtn.addEventListener('click', clearMarks);
   var rsBtn = $('dsRefreshScore');
   if(rsBtn) rsBtn.addEventListener('click', function(){ refreshScores(false); });
 
