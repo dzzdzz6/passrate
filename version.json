@@ -1,1 +1,1 @@
-{"version":34,"url":"https://dzzdzz6.github.io/passrate/passrate-latest.apk","notes":"v34：新增云端同步（GitHub Gist），换设备/换容器不再丢数据"}
+{"version":35,"url":"https://dzzdzz6.github.io/passrate/passrate-latest.apk","notes":"v35：数据自动上传云端（防抖4秒）；本机为空时启动自动从云端恢复"}
